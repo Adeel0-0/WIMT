@@ -1,5 +1,5 @@
 // In-browser stand-in for the API's replay session + SSE stream (mock mode only).
-import type { ReplaySession, StreamEvent, StreamEventType } from "../types";
+import type { CrowdReport, ReplaySession, StreamEvent, StreamEventType } from "../types";
 import { MOCK_INFO, mockCorridorRuns } from "./engine";
 import { mockAlertTick } from "./rider";
 
@@ -27,9 +27,16 @@ export function mockSessionAt(id: string | null | undefined): string {
   return c ? new Date(now(c)).toISOString() : MOCK_INFO.default_start;
 }
 
-export function mockCreateSession(start: string, speed: number): ReplaySession {
+/** Crowd reports waiting to go out as `crowd.report` events, per session (like the API's SSE). */
+const crowdQueue = new Map<string, CrowdReport[]>();
+export function mockPushCrowd(session: string | null | undefined, r: CrowdReport) {
+  if (!session) return;
+  crowdQueue.set(session, [...(crowdQueue.get(session) ?? []), r]);
+}
+
+export function mockCreateSession(start: string, speed: number, paused = false): ReplaySession {
   const id = `mock-${++n}`;
-  const c: Clock = { at: Date.parse(start), anchor: Date.now(), speed, paused: false };
+  const c: Clock = { at: Date.parse(start), anchor: Date.now(), speed, paused };
   sessions.set(id, c);
   return view(id, c);
 }
@@ -102,6 +109,10 @@ export class MockEventSource {
       this.lastTiers.set(r.run_id, r.tier);
       this.lastFrom.set(r.run_id, r.from_station);
     }
+    for (const r of crowdQueue.get(this.sessionId) ?? []) {
+      this.emit({ type: "crowd.report", at, run_id: r.run_id, payload: r as unknown as Record<string, unknown> });
+    }
+    crowdQueue.delete(this.sessionId);
     for (const a of mockAlertTick(this.sessionId, at)) {
       this.emit({ type: "alert", at, run_id: a.run_id, payload: a as unknown as Record<string, unknown> });
     }

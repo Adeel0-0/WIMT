@@ -24,6 +24,22 @@ Rules (v1):
     r = y - d_last; label_eligible from `actual` (null -> False). Rows whose target
     act_arr + lag <= issue_at (target already reached when the forecast is issued) are
     dropped and counted as `leak_dropped`.
+
+Options added by C29 (default off = v1/v2 behaviour, checked by jobs/features_repro_check.py):
+  * disrupted=True: runs whose exception kinds are all in contract.DISRUPTED_KEEP_KINDS
+    (incomplete, partially_cancelled, diverted) are kept. The cut / diversion point is not in
+    the pjay feeds (exception from_seq is always null), so it is taken from the data: the
+    last scheduled seq with a usable evidence observation (if the exception has a from_seq,
+    the cut is min(that, from_seq)). Only targets with seq <= cut are used; evidence after
+    the cut cannot exist by construction. Within that, only targets with an eligible label
+    are trained/scored (the label rule already requires a station-reported actual).
+    cancelled / not_started / unknown kinds still exclude the whole run. The hist priors are
+    unchanged (completed runs only).
+  * archive_evidence=True: observations with reported == null from archive sources
+    (tle.ingest.labels.ARCHIVE_SOURCES: pjay_2025, iitkgp) count as evidence. reported ==
+    False (NTES-filled live estimates) never counts. pjay_2025 has one delay per stop (origin
+    DEP, then ARR only), a single timetable and completed runs only, so its examples have no
+    dwell_over_min and issue events are mostly arrivals.
 """
 from __future__ import annotations
 
@@ -37,6 +53,7 @@ import polars as pl
 
 from tle.features import contract as C
 from tle.features.hist import Hist, fit_hist
+from tle.ingest.labels import ARCHIVE_SOURCES
 from tle.lake import scan
 
 IST = timedelta(hours=5, minutes=30)
@@ -222,6 +239,8 @@ def build_examples(
     age_max_min: float | None = None,
     fresh_share: float = C.FRESH_SHARE,
     context: bool = False,
+    disrupted: bool = False,
+    archive_evidence: bool = False,
 ) -> pl.DataFrame:
     """Build forecast examples for service `dates` ((lo, hi) tuple or list).
 
@@ -243,7 +262,8 @@ def build_examples(
         .select("run_id", "train_no", "service_date", "seq", "station", "sched_arr", "sched_dep", "category")
         .collect()
     )
-    bad = scan(lake, "exception", dates=dates, sources=src).select("run_id").unique().collect()
+    exc = scan(lake, "exception", dates=dates, sources=src).collect()
+    bad, kept_disrupted = _exception_runs(exc, disrupted)
     n_runs_all = sched["run_id"].n_unique()
     sched = sched.join(bad, on="run_id", how="anti")
     n_runs_ok = sched["run_id"].n_unique()
@@ -255,13 +275,15 @@ def build_examples(
     _add(st, "runs_total", n_runs_all)
     _add(st, "runs_exception_excluded", n_runs_all - n_runs_ok)
     _add(st, "runs_sampled", keep.height)
+    if disrupted:
+        _add(st, "runs_disrupted_kept", kept_disrupted.join(keep, on="run_id", how="semi").height)
 
     runinfo = run_info(sched)
 
     # ---- evidence: reported ARR/DEP observations
     obs = (
         scan(lake, "observation", dates=dates, sources=src)
-        .filter(pl.col("reported").fill_null(False) & pl.col("event").is_in(["ARR", "DEP"]))
+        .filter(evidence_expr(archive_evidence) & pl.col("event").is_in(["ARR", "DEP"]))
         .select("run_id", "seq", "event", "occurred_at", "delay_min")
         .collect()
         .join(keep, on="run_id", how="semi")
@@ -281,6 +303,13 @@ def build_examples(
     _add(st, "issue_events_dropped_no_sched_or_delay", n_null_sched)
 
     ex = issue_targets(issue_frame(ev), target_frame(sched))
+    if disrupted and kept_disrupted.height:
+        cut = _cut_points(kept_disrupted, obs)
+        n0 = ex.height
+        ex = (ex.join(cut, on="run_id", how="left")
+              .filter(pl.col("_cut_seq").is_null() | (pl.col("target_seq") <= pl.col("_cut_seq")))
+              .drop("_cut_seq"))
+        _add(st, "targets_dropped_after_cut", n0 - ex.height)
     act = (
         scan(lake, "actual", dates=dates, sources=src)
         .select("run_id", pl.col("seq").alias("target_seq"), "act_arr", "arr_delay_min", "label_eligible")
@@ -317,6 +346,70 @@ def build_examples(
     out = C.conform_examples(ex).sort("service_date", "run_id", "issue_at", "issue_seq", "issue_event", "target_seq")
     _add(st, "rows", out.height)
     return out
+
+
+def evidence_expr(archive_evidence: bool = False) -> pl.Expr:
+    """Which observations count as evidence. Default: reported == True only. With
+    archive_evidence, also reported == null from ARCHIVE_SOURCES (never reported == False)."""
+    rep_ = pl.col("reported").fill_null(False)
+    if not archive_evidence:
+        return rep_
+    return rep_ | (pl.col("reported").is_null() & pl.col("source").is_in(list(ARCHIVE_SOURCES)))
+
+
+def _exception_runs(exc: pl.DataFrame, disrupted: bool) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """(runs to exclude, kept disrupted runs with their min from_seq as `_from_seq`)."""
+    if not disrupted:
+        return (exc.select("run_id").unique(),
+                pl.DataFrame(schema={"run_id": pl.Utf8, "_from_seq": pl.Int16}))
+    g = exc.group_by("run_id").agg(
+        pl.col("kind").is_in(list(C.DISRUPTED_KEEP_KINDS)).all().alias("_ok"),
+        pl.col("from_seq").min().alias("_from_seq"),
+    )
+    return g.filter(~pl.col("_ok")).select("run_id"), g.filter(pl.col("_ok")).select("run_id", "_from_seq")
+
+
+def _cut_points(kept: pl.DataFrame, obs: pl.DataFrame) -> pl.DataFrame:
+    """Per kept disrupted run: last usable target seq = min(last evidence seq, from_seq).
+    A run without evidence gets cut 0 (no targets)."""
+    last = obs.group_by("run_id").agg(pl.col("seq").max().alias("_last_ev"))
+    return (kept.join(last, on="run_id", how="left")
+            .with_columns(pl.min_horizontal(pl.col("_last_ev").fill_null(0), pl.col("_from_seq"))
+                          .cast(pl.Int16).alias("_cut_seq"))
+            .select("run_id", "_cut_seq"))
+
+
+def fit_hist_multi(lake: Path, train_dates_by_source: dict) -> Hist:
+    """Hist priors on the union of several sources' TRAIN dates, same rules as
+    tle.features.hist.fit_hist (label-eligible actuals of runs without exceptions)."""
+    rows = []
+    for source, dates in train_dates_by_source.items():
+        src = [source]
+        bad = scan(lake, "exception", dates=dates, sources=src).select("run_id").unique()
+        runs = scan(lake, "schedule_rev", dates=dates, sources=src).select("run_id", "seq", "train_no", "sched_arr")
+        rows.append(
+            scan(lake, "actual", dates=dates, sources=src)
+            .filter(pl.col("label_eligible"))
+            .select("run_id", "seq", "station", "act_arr", "arr_delay_min", "dep_delay_min")
+            .join(bad, on="run_id", how="anti")
+            .join(runs, on=["run_id", "seq"], how="inner")
+            .with_columns(pl.coalesce(
+                pl.col("arr_delay_min").cast(pl.Float64),
+                (pl.col("act_arr") - pl.col("sched_arr")).dt.total_seconds() / 60.0).alias("arr_d"))
+            .with_columns(pl.coalesce("arr_d", pl.col("dep_delay_min").cast(pl.Float64)).alias("any_d"))
+            .select("train_no", "station", pl.col("arr_d").cast(pl.Float32), pl.col("any_d").cast(pl.Float32))
+            .collect()
+        )
+    act = pl.concat(rows)
+    arr = act.filter(pl.col("arr_d").is_not_null())
+    ts_arr = arr.group_by("train_no", "station").agg(
+        pl.col("arr_d").median().cast(pl.Float32).alias("hist_target_delay_med"),
+        pl.len().cast(pl.Int32).alias("hist_n"))
+    ts_any = (act.filter(pl.col("any_d").is_not_null()).group_by("train_no", "station")
+              .agg(pl.col("any_d").median().cast(pl.Float32).alias("hist_issue_delay_med")))
+    st_arr = arr.group_by("station").agg(
+        pl.col("arr_d").median().cast(pl.Float32).alias("hist_station_delay_med"))
+    return Hist(ts_arr=ts_arr, ts_any=ts_any, st_arr=st_arr, train_dates=None)
 
 
 def _age_expr(lag: timedelta, age_max_min: float | None, fresh_share: float, seed: int) -> pl.Expr:
@@ -390,6 +483,8 @@ def build_all(
     log=print,
     age_max_min: float | None = None,
     context: bool = False,
+    disrupted: bool = False,
+    archive_evidence: bool = False,
 ) -> dict:
     """trim dates -> default_split -> fit_hist(train) -> build per chunk -> split -> write.
 
@@ -408,7 +503,8 @@ def build_all(
     hist.save(base / "_hist")
     stats: dict = {"date_min": dmin, "date_max": dmax, "split": split,
                    "sample_runs_frac": sample_runs_frac, "lag_min": lag.total_seconds() / 60,
-                   "age_max_min": age_max_min, "context": context}
+                   "age_max_min": age_max_min, "context": context,
+                   "disrupted": disrupted, "archive_evidence": archive_evidence}
     per_split: dict[str, int] = {}
     elig: dict[str, int] = {}
     days = [dmin + timedelta(days=i) for i in range((dmax - dmin).days + 1)]
@@ -417,7 +513,8 @@ def build_all(
         tc = time.time()
         df = build_examples(lake, source, dates=(chunk[0], chunk[-1]), hist=hist, lag=lag,
                             sample_runs_frac=sample_runs_frac, seed=seed, stats=stats,
-                            age_max_min=age_max_min, context=context)
+                            age_max_min=age_max_min, context=context,
+                            disrupted=disrupted, archive_evidence=archive_evidence)
         df = assign_split(df, split)
         write_examples(df, root, version)
         g = df.group_by("split").agg(pl.len(), pl.col("label_eligible").sum().alias("e"))

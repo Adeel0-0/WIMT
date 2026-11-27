@@ -26,6 +26,16 @@ export function useThrottled<T>(value: T, ms: number): T {
   return out;
 }
 
+/** Emit `value` once it has been stable for `ms` (collapses bursts of SSE change events). */
+export function useDebounced<T>(value: T, ms: number): T {
+  const [out, setOut] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setOut(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return out;
+}
+
 export interface Loadable<T> {
   data: T | null;
   error: string | null;
@@ -60,8 +70,24 @@ export function useLoad<T>(fn: ((signal: AbortSignal) => Promise<T>) | null, dep
 
 export const SPEEDS = [1, 10, 60, 300] as const;
 
-/** `onEvent` sees every parsed stream event (used for `alert` toasts); it may change between renders. */
-export function useReplay(api: Api, info: ReplayInfo | null, stations: string[], onEvent?: (ev: StreamEvent) => void) {
+export interface ReplayStart {
+  start: string;
+  speed: number;
+  paused: boolean;
+}
+
+/**
+ * `onEvent` sees every parsed stream event (used for `alert` toasts); it may change between renders.
+ * `initial` (from URL parameters) sets the session's start time, speed and paused state.
+ */
+export function useReplay(
+  api: Api,
+  info: ReplayInfo | null,
+  stations: string[],
+  onEvent?: (ev: StreamEvent) => void,
+  initial?: ReplayStart,
+) {
+  const initialRef = useRef(initial);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const [session, setSession] = useState<ReplaySession | null>(null);
@@ -74,7 +100,8 @@ export function useReplay(api: Api, info: ReplayInfo | null, stations: string[],
     if (!info) return;
     let live = true;
     setSessionError(null);
-    api.createSession(info.default_start, 60).then(
+    const init = initialRef.current;
+    api.createSession(init?.start ?? info.default_start, init?.speed ?? 60, init?.paused ?? false).then(
       (s) => live && setSession(s),
       (e: unknown) => live && setSessionError(e instanceof Error ? e.message : String(e)),
     );
@@ -126,7 +153,7 @@ export function useReplay(api: Api, info: ReplayInfo | null, stations: string[],
     sessionError,
     retry: () => setAttempt((a) => a + 1),
     stream,
-    at: stream.at ?? session?.at ?? info?.default_start ?? null,
+    at: stream.at ?? session?.at ?? initialRef.current?.start ?? info?.default_start ?? null,
     setPaused: (paused: boolean) => patch({ paused }),
     setSpeed: (speed: number) => patch({ speed }),
     seek: (at: string) => patch({ at }),

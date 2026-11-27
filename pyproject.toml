@@ -25,6 +25,16 @@ seq = ["torch>=2.15.0"]
 [tool.uv]
 default-groups = ["dev", "seq"]   # local dev keeps torch installed
 
+# CUDA torch on the Windows dev box only (C32): cu132 is the only PyTorch CUDA index with a
+# torch 2.15 cp312 win_amd64 wheel; driver 610.60 supports CUDA <= 13.3. Linux keeps PyPI torch.
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32'" }]
+
 [project.scripts]
 tle = "tle.cli:main"
 

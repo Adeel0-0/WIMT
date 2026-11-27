@@ -1,8 +1,9 @@
 """/api/v1/alerts — rider alert subscriptions (card C20, Phase 5 table in docs/BOARD.md).
 
 The `AlertService` lives on `app.state.alerts`, created lazily on first use with the app's
-engine. Env: TLE_ALERTS_DB=path enables SQLite persistence (e.g. data/alerts.db; default
-in-memory); Telegram stays disabled unless TELEGRAM_BOT_TOKEN and TLE_TELEGRAM_SEND=1 are set.
+engine. Persistence (C30): SQLite at env TLE_RIDER_DB (default data/rider.db; shared with
+crowd reports; legacy TLE_ALERTS_DB still honoured). TLE_RIDER_DB="" or ":memory:" keeps
+everything in memory, which is also the default under pytest. Telegram stays disabled unless TELEGRAM_BOT_TOKEN and TLE_TELEGRAM_SEND=1 are set.
 The SSE stream (tle/api/sse.py) calls `evaluate` each tick for sessions with subscriptions.
 """
 from __future__ import annotations
@@ -25,6 +26,23 @@ router = APIRouter(prefix="/api/v1", tags=["alerts"])
 _init_lock = threading.Lock()
 
 
+DEFAULT_RIDER_DB = "data/rider.db"
+
+
+def rider_db_path() -> str | None:
+    """SQLite file for rider state (alerts + crowd), or None for in-memory.
+
+    TLE_RIDER_DB wins (empty or ":memory:" = in-memory), then the legacy TLE_ALERTS_DB, then
+    data/rider.db, except under pytest (PYTEST_CURRENT_TEST set) where the default is in-memory
+    so test runs never share state through a file."""
+    v = os.environ.get("TLE_RIDER_DB")
+    if v is None:
+        v = os.environ.get("TLE_ALERTS_DB")
+    if v is None:
+        v = None if "PYTEST_CURRENT_TEST" in os.environ else DEFAULT_RIDER_DB
+    return None if not v or v == ":memory:" else v
+
+
 def alert_service(request: Request) -> AlertService:
     st = request.app.state
     svc = getattr(st, "alerts", None)
@@ -32,7 +50,7 @@ def alert_service(request: Request) -> AlertService:
         with _init_lock:
             svc = getattr(st, "alerts", None)
             if svc is None:
-                svc = AlertService(get_engine(request), store_path=os.environ.get("TLE_ALERTS_DB"),
+                svc = AlertService(get_engine(request), store_path=rider_db_path(),
                                    channels={"telegram": telegram_from_env()})
                 st.alerts = svc
     return svc

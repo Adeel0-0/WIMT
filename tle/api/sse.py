@@ -15,6 +15,12 @@ If the session has alert subscriptions (tle/rider/alerts.py, app.state.alerts), 
 calls `AlertService.evaluate(session, at)` and emits one `alert` event per fired AlertEvent
 (payload = the AlertEvent), with an `id:` in the same ring buffer.
 
+Crowd reports (C30): if `app.state.crowd` exists, each tick first runs the official-arrival
+check for this session's pending reports (only when there are some), then emits one
+`crowd.report` event (payload = CrowdReport) for every report submitted from this session, or
+whose status changed (crowd/official corroboration), since the stream's cursor, limited to the
+stream's stations. Ids come from the same ring buffer, so `Last-Event-ID` resume covers them.
+
 Stream status vocabulary (payload.status): "running" | "exception" (tier EXCEPTION) |
 "left" (no longer on the requested corridor stretch).
 """
@@ -92,6 +98,7 @@ async def event_stream(request: Request, sess: Session, stations: list[str],
             yield _frame(ev, data, eid)
         if covered:
             prev = dict(sess.snapshots.get(skey, {}))
+    ckey = ("crowd.cursor", skey)           # per-session crowd feed cursor (survives reconnects)
     last_beat = time.monotonic()
     ticks = 0
     while True:
@@ -111,6 +118,15 @@ async def event_stream(request: Request, sess: Session, stations: list[str],
             for a in await run_in_threadpool(alerts.evaluate, sess.id, at):
                 data = _event("alert", at, a.run_id, a.model_dump(mode="json"))
                 yield _frame("alert", data, sess.push("alert", data))
+        crowd = getattr(request.app.state, "crowd", None)      # C30: crowd.report events
+        if crowd is not None:
+            if crowd.has_pending(sess.id):
+                await run_in_threadpool(crowd.check_official, at, sess.id)
+            cur, reports = crowd.changes_since(sess.snapshots.get(ckey, 0), sess.id, stations)
+            sess.snapshots[ckey] = cur
+            for r in reports:
+                data = _event("crowd.report", at, r.run_id, r.model_dump(mode="json"))
+                yield _frame("crowd.report", data, sess.push("crowd.report", data))
         ticks += 1
         if max_ticks is not None and ticks >= max_ticks:
             break

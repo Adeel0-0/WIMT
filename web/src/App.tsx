@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Api } from "./api/client";
 import { chooseApi } from "./api/client";
-import { ApiContext, useLoad, useReplay, useThrottled } from "./hooks";
+import { ApiContext, useDebounced, useLoad, useReplay, useThrottled, type ReplayStart } from "./hooks";
+import { ApiError } from "./api/client";
 import type { ReplayInfo, StreamEvent, SubscriptionRequest } from "./types";
 import { ATTRIBUTION } from "./types";
-import { CorridorView } from "./views/CorridorView";
+import { CorridorView, type Detail } from "./views/CorridorView";
 import { ScoreboardView } from "./views/ScoreboardView";
 import { ConnectionsView } from "./views/ConnectionsView";
 import { ErrorNote } from "./components/bits";
@@ -14,15 +15,25 @@ import { ChatDrawer } from "./components/ChatDrawer";
 import { alertFromStream, alertsReducer, initialAlerts } from "./lib/alerts";
 import { istDate } from "./lib/time";
 import { RiderContext, type RiderCtx } from "./rider";
+import { dayRange, istParts, parseUrlState, serialiseUrlState, startFromUrl } from "./lib/urlState";
 
-type Route = "corridor" | "connections" | "scoreboard";
+const MapView = lazy(() => import("./views/MapView"));
+
+type Route = "corridor" | "map" | "connections" | "scoreboard";
 type Theme = "system" | "light" | "dark";
 
 const routeFromHash = (): Route =>
-  location.hash.startsWith("#/scoreboard") ? "scoreboard" : location.hash.startsWith("#/connections") ? "connections" : "corridor";
+  location.hash.startsWith("#/scoreboard")
+    ? "scoreboard"
+    : location.hash.startsWith("#/connections")
+      ? "connections"
+      : location.hash.startsWith("#/map")
+        ? "map"
+        : "corridor";
 
 const TITLES: Record<Route, string> = {
   corridor: "Corridor replay · Rail ETA",
+  map: "Map · Rail ETA",
   connections: "Connections · Rail ETA",
   scoreboard: "Scoreboard · Rail ETA",
 };
@@ -53,6 +64,9 @@ function Header(props: { route: Route; theme: Theme; onTheme: () => void; mock: 
       <nav aria-label="Pages">
         <a href="#/" aria-current={route === "corridor" ? "page" : undefined}>
           Corridor
+        </a>
+        <a href="#/map" aria-current={route === "map" ? "page" : undefined}>
+          Map
         </a>
         <a href="#/connections" aria-current={route === "connections" ? "page" : undefined}>
           Connections
@@ -162,6 +176,14 @@ export function App() {
 function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Theme; onTheme: () => void }) {
   const { api, info, route, theme, onTheme } = props;
   const codes = info.corridor.map((c) => c.station);
+  // URL parameters (?day=&t=&paused=&speed=&train=) are read once, when the page loads.
+  const [urlState] = useState(() => parseUrlState(location.search));
+  const [initial] = useState<ReplayStart>(() => ({
+    start: startFromUrl(urlState, info.first_day, info.last_day, info.default_start),
+    speed: urlState.speed ?? 60,
+    paused: urlState.paused ?? false,
+  }));
+  const days = useMemo(() => dayRange(info.first_day, info.last_day), [info.first_day, info.last_day]);
   const corridor = useLoad(() => api.corridor(codes), [api, codes.join(",")]);
   const stations = corridor.data?.length ? corridor.data : info.corridor;
   const [alerts, dispatchAlerts] = useReducer(alertsReducer, initialAlerts);
@@ -169,10 +191,57 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
     const a = alertFromStream(ev);
     if (a) dispatchAlerts({ kind: "event", alert: a });
   }, []);
-  const replay = useReplay(api, info, codes, onEvent);
-  const at = replay.at ?? info.default_start;
+  const replay = useReplay(api, info, codes, onEvent, initial);
+  const at = replay.at ?? initial.start;
   const atT = useThrottled(at, 1000);
   const sessionId = replay.session?.session_id ?? null;
+  // SSE change events arrive in bursts (one per run per tick): refresh once per burst.
+  const version = useDebounced(replay.stream.version, 250);
+  const runVersions = useDebounced(replay.stream.runVersions, 250);
+  const [detail, setDetail] = useState<Detail>(null);
+  const [findNote, setFindNote] = useState<string | null>(null);
+
+  const findTrain = useCallback(
+    async (trainNo: string, day: string): Promise<string | null> => {
+      try {
+        const { run_id } = await api.findRun(trainNo, day);
+        setDetail({ kind: "run", id: run_id });
+        if (routeFromHash() !== "corridor" && routeFromHash() !== "map") location.hash = "#/";
+        return null;
+      } catch (e) {
+        const notFound = (e instanceof ApiError && e.status === 404) || (e instanceof Error && e.message.startsWith("404"));
+        return notFound
+          ? `No run of train ${trainNo} on ${day} in the replay data.`
+          : `Could not search: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    },
+    [api],
+  );
+
+  // ?train= opens that run's panel once the session is ready.
+  const trainOpened = useRef(false);
+  useEffect(() => {
+    if (!sessionId || trainOpened.current || !urlState.train) return;
+    trainOpened.current = true;
+    findTrain(urlState.train, istParts(replay.session?.at ?? initial.start).day).then(setFindNote);
+  }, [sessionId, urlState.train, findTrain, replay.session?.at, initial.start]);
+
+  // Keep the URL in step with the replay (replaceState, at most once per wall second via atT).
+  const paused = replay.session?.paused ?? initial.paused;
+  const speed = replay.session?.speed ?? initial.speed;
+  const trainNo = detail?.kind === "run" ? detail.id.split(":")[0] : undefined;
+  useEffect(() => {
+    if (!sessionId) return;
+    const { day, t } = istParts(atT);
+    const q = serialiseUrlState({ day, t, paused, speed, train: trainNo }, location.search);
+    if (q !== location.search) {
+      try {
+        history.replaceState(history.state, "", `${location.pathname}${q}${location.hash}`);
+      } catch {
+        /* sandboxed frame: URL sync is a convenience only */
+      }
+    }
+  }, [sessionId, atT, paused, speed, trainNo]);
   const [crowdLocal, setCrowdLocal] = useState(0);
   const [chat, setChat] = useState<{ open: boolean; prefill: string }>({ open: false, prefill: "" });
 
@@ -216,7 +285,7 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
     () => ({
       sessionId,
       at: atT,
-      serviceDate: istDate(info.default_start),
+      serviceDate: istDate(atT),
       stations,
       alerts,
       subscribe,
@@ -227,7 +296,7 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
       crowdChanged,
       openChat,
     }),
-    [sessionId, atT, info.default_start, stations, alerts, subscribe, unsubscribe, dismissToast, markRead, replay.stream.crowdVersion, crowdLocal, crowdChanged, openChat],
+    [sessionId, atT, stations, alerts, subscribe, unsubscribe, dismissToast, markRead, replay.stream.crowdVersion, crowdLocal, crowdChanged, openChat],
   );
 
   return (
@@ -246,17 +315,34 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
         {route !== "scoreboard" && (
           <ReplayBar
             at={at}
-            paused={replay.session?.paused ?? false}
-            speed={replay.session?.speed ?? 60}
+            paused={paused}
+            speed={speed}
             conn={replay.stream.conn}
             mock={api.mock}
             onPaused={replay.setPaused}
             onSpeed={replay.setSpeed}
             onSeek={replay.seek}
+            days={days}
+            onFindTrain={findTrain}
           />
         )}
-        {route === "corridor" && <CorridorView info={info} replay={replay} />}
-        {route === "connections" && <ConnectionsView version={replay.stream.version} />}
+        {findNote && route !== "scoreboard" && (
+          <p className="find-note" role="status">
+            {findNote}{" "}
+            <button type="button" className="link" onClick={() => setFindNote(null)}>
+              Dismiss
+            </button>
+          </p>
+        )}
+        {route === "corridor" && (
+          <CorridorView info={info} replay={replay} version={version} runVersions={runVersions} detail={detail} onDetail={setDetail} />
+        )}
+        {route === "map" && (
+          <Suspense fallback={<p className="muted loading">Loading the map…</p>}>
+            <MapView info={info} version={version} runVersions={runVersions} detail={detail} onDetail={setDetail} />
+          </Suspense>
+        )}
+        {route === "connections" && <ConnectionsView version={version} />}
         {route === "scoreboard" && <ScoreboardView />}
       </main>
       <Toasts />

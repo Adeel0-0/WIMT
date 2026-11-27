@@ -24,7 +24,11 @@ import type {
   Scoreboard,
   ScoreTable,
   StopForecast,
+  GeoRun,
+  GeoStation,
+  GeoTrack,
 } from "../types";
+import { createDedupe } from "../lib/dedupe";
 
 export interface StreamSource {
   onopen: ((e: Event) => void) | null;
@@ -45,7 +49,7 @@ export interface Api {
   explain(fcId: string): Promise<ExplainView>;
   hold(req: HoldRequest): Promise<HoldRow[]>;
   scoreboard(): Promise<Scoreboard>;
-  createSession(start: string, speed: number): Promise<ReplaySession>;
+  createSession(start: string, speed: number, paused?: boolean): Promise<ReplaySession>;
   patchSession(id: string, patch: { at?: string; speed?: number; paused?: boolean }): Promise<ReplaySession>;
   stream(sessionId: string, stations: string[]): StreamSource;
   // Phase 5: rider services. `session` = replay session id (the server's "now").
@@ -59,6 +63,10 @@ export interface Api {
   crowdReport(req: CrowdReportRequest, session: string | null): Promise<CrowdReport>;
   crowdReports(session: string | null, stations: string[], signal?: AbortSignal): Promise<CrowdReport[]>;
   handoff(req: HandoffRequest, session: string | null): Promise<HandoffView>;
+  // Phase 7: map (C31 routes).
+  geoStations(stations: string[], signal?: AbortSignal): Promise<GeoStation[]>;
+  geoTrack(stations: string[], signal?: AbortSignal): Promise<GeoTrack>;
+  geoRuns(stations: string[], at: string, signal?: AbortSignal): Promise<GeoRun[]>;
 }
 
 export class ApiError extends Error {
@@ -76,6 +84,12 @@ export class ApiError extends Error {
 
 const BASE = "/api/v1";
 const enc = encodeURIComponent;
+/** Canonical ISO for `at` (stream events and session replies format instants differently), so
+ * identical instants share one cache key. */
+const isoAt = (at: string): string => {
+  const ms = Date.parse(at);
+  return enc(Number.isNaN(ms) ? at : new Date(ms).toISOString());
+};
 
 async function raw(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(BASE + path, {
@@ -99,6 +113,13 @@ async function raw(path: string, init?: RequestInit): Promise<Response> {
 async function j<T>(path: string, init?: RequestInit): Promise<T> {
   return (await (await raw(path, init)).json()) as T;
 }
+
+/** Shared in-flight/short-lived cache for idempotent GETs pinned to an explicit `at`. */
+const getOnce = createDedupe(1500);
+const gj = <T>(path: string, signal?: AbortSignal): Promise<T> => getOnce<T>(path, (s) => j<T>(path, { signal: s }), signal);
+/** Static data (layout, coordinates, track): cached for 10 minutes. */
+const staticOnce = createDedupe(600_000);
+const sj = <T>(path: string, signal?: AbortSignal): Promise<T> => staticOnce<T>(path, (s) => j<T>(path, { signal: s }), signal);
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 /** `?session=ID` (or `&session=ID`) when a replay session is known. */
@@ -124,17 +145,18 @@ export function normaliseScoreboard(raw: unknown): Scoreboard {
 export const httpApi: Api = {
   mock: false,
   info: () => j("/replay/info"),
-  corridor: (s) => j(`/corridor?stations=${enc(s.join(","))}`),
+  corridor: (s) => sj(`/corridor?stations=${enc(s.join(","))}`),
   corridorRuns: (s, at, signal) =>
-    j(`/corridor/runs?stations=${enc(s.join(","))}&at=${enc(at)}`, { signal }),
+    gj(`/corridor/runs?stations=${enc(s.join(","))}&at=${isoAt(at)}`, signal),
   findRun: (no, date) => j(`/runs/find?train_no=${enc(no)}&date=${enc(date)}`),
-  run: (id, at, signal) => j(`/runs/${enc(id)}?at=${enc(at)}`, { signal }),
-  history: (id, seq, at, signal) => j(`/runs/${enc(id)}/stops/${seq}/history?at=${enc(at)}`, { signal }),
-  board: (code, at, w = 120, signal) => j(`/stations/${enc(code)}/board?at=${enc(at)}&window=${w}`, { signal }),
+  run: (id, at, signal) => gj(`/runs/${enc(id)}?at=${isoAt(at)}`, signal),
+  history: (id, seq, at, signal) => gj(`/runs/${enc(id)}/stops/${seq}/history?at=${isoAt(at)}`, signal),
+  board: (code, at, w = 120, signal) => gj(`/stations/${enc(code)}/board?at=${isoAt(at)}&window=${w}`, signal),
   explain: (fc) => j(`/forecasts/${enc(fc)}/explain`),
   hold: (req) => j(`/scenarios/hold`, { method: "POST", body: JSON.stringify(req) }),
   scoreboard: async () => normaliseScoreboard(await j("/scoreboard")),
-  createSession: (start, speed) => j(`/replay/sessions`, { method: "POST", body: JSON.stringify({ start, speed }) }),
+  createSession: (start, speed, paused = false) =>
+    j(`/replay/sessions`, { method: "POST", body: JSON.stringify({ start, speed, paused }) }),
   patchSession: (id, patch) => j(`/replay/sessions/${enc(id)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   stream: (id, s) => new EventSource(`${BASE}/stream?session=${enc(id)}&stations=${enc(s.join(","))}`),
   connectionCandidates: (runId, station, session, signal) =>
@@ -151,6 +173,9 @@ export const httpApi: Api = {
   crowdReports: (session, stations, signal) =>
     j(`/crowd/reports?stations=${enc(stations.join(","))}${sess(session, "&")}`, { signal }),
   handoff: (req, session) => j(`/handoff${sess(session)}`, post(req)),
+  geoStations: (s, signal) => sj(`/geo/stations?stations=${enc(s.join(","))}`, signal),
+  geoTrack: (s, signal) => sj(`/geo/track?stations=${enc(s.join(","))}`, signal),
+  geoRuns: (s, at, signal) => gj(`/geo/runs?stations=${enc(s.join(","))}&at=${isoAt(at)}`, signal),
 };
 
 /** Mock mode when VITE_MOCK=1, or automatically when /healthz does not answer. */

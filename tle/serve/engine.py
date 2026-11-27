@@ -110,6 +110,7 @@ class LakeEngine:
         self.at_max = datetime(days[1].year, days[1].month, days[1].day, tzinfo=UTC) + timedelta(days=3)
         self._corridors: dict[tuple, tuple] = {}
         self._corr_cache = _LRU(64)
+        self._hold_cache = _LRU(8)          # hold() corridor snapshots (C30)
         self._next_cache = _LRU(20_000)
         self._stops_cache: dict[str, list[dict]] = {}
 
@@ -488,7 +489,7 @@ class LakeEngine:
         return ExplainView(fc_id=fc_id, run_id=run_id, seq=seq, changed=changed, contributions=contributions)
 
     def hold(self, stations: list[str], at: datetime, run_id: str, station: str, minutes: float) -> list[HoldRow]:
-        from tle.network.propagate import hold_scenario, snapshot_from_lake
+        from tle.network.propagate import hold_scenario
 
         self._meta(run_id)
         at = self._at(at)
@@ -496,7 +497,7 @@ class LakeEngine:
             raise ValueError(f"hold station {station!r} is not on the corridor")
         if not (0 < float(minutes) <= 240):
             raise ValueError("minutes must be in (0, 240]")
-        snap = snapshot_from_lake(self.lake, self.source, at, list(stations), lag_min=LAG_MS / 60000)
+        snap = self._hold_snapshot(list(stations), at)
         graph = (self.nodes, self.edges) if self.edges is not None else pl.DataFrame()
         df = hold_scenario(snap, graph, run_id, station, float(minutes))   # ValueError if not holdable
         df = df.filter((pl.col("delta_min").abs() > 0.5)
@@ -506,6 +507,21 @@ class LakeEngine:
                         eta=r["eta"], delta_min=float(r["delta_min"]), binding_constraint=r["binding_constraint"] or "",
                         binding_run_id=r["binding_run_id"], hypothetical=True)
                 for r in df.iter_rows(named=True)]
+
+    def _hold_snapshot(self, stations: list[str], at: datetime):
+        """Corridor snapshot for `hold`, cached per (stations, at floored to the minute) in a
+        small LRU (C30): re-reading the lake took ~100 ms+ per call. The snapshot is taken AT
+        the floored minute, so cached and fresh results are identical and never look ahead.
+        Snapshots are immutable polars frames; hold_scenario does not modify them."""
+        from tle.network.propagate import snapshot_from_lake
+
+        t = at.replace(second=0, microsecond=0)
+        key = (tuple(stations), t)
+        snap = self._hold_cache.get(key)
+        if snap is None:
+            snap = snapshot_from_lake(self.lake, self.source, t, stations, lag_min=LAG_MS / 60000)
+            self._hold_cache.put(key, snap)
+        return snap
 
     # ================================================================ extras (not in the protocol)
     def features_at(self, run_id: str, at: datetime) -> pl.DataFrame:

@@ -55,7 +55,7 @@ def run(argv: list[str] | None = None, *, steps=None) -> int:
     p.add_argument("--url", default=None, help="override the HF data URL (or a local dir)")
     p.add_argument("--out", default="reports/prospective")
     p.add_argument("--champion-dir", default=None, help="default: models/CHAMPION.json")
-    p.add_argument("--challenger-dir", default="models/seqnet_v1")
+    p.add_argument("--challenger-dir", default="models/seqnet_v2")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--skip-sync", action="store_true")
     a = p.parse_args(argv)

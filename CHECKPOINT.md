@@ -204,5 +204,27 @@ assistant, alerts, etc. User wants **as much Indian data as possible**; preproce
   (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN + TLE_TELEGRAM_SEND=1); policy stubs (labels.py,
   serve/policy.py, rider/policy.py); weather data approval; CUDA torch for the RTX 3060.
 
+## Phase 7 (remaining plans) — IN PROGRESS (user: "implement the other plans", 2026-11-27)
+- User choices: product gaps, real map, data fixes + 2025 archive; integrator writes policy
+  defaults; downloads approved: datameet stations.json, airport METAR (unused — weather not
+  selected), CUDA PyTorch; promote retrained champion at the end.
+- DONE + committed `398ba69`: default policies (labels: reported live / archive-with-time;
+  overdue HOLD+WIDEN now+10; connection paired-history one-step; alert 5-min floor + 2 confirms),
+  GeoStation/GeoRun contract, geo router slot. Suite 256 passed.
+- C31 geo DONE (17 tests; datameet stations.json 1,864,683 B sha256 9bd5e1da…; BZA corridor 8/8
+  coords; /geo/* routes). C32 changed pyproject to CUDA index cu132 (win only) → ALWAYS use
+  `uv run --no-sync` until C32 finishes, or a 2.5 GB sync starts.
+- C29 interrupted by usage limit (2026-11-27), resumed via SendMessage. If lost: `git diff 398ba69`
+  shows its partial work in tle/ingest/validate.py, tle/features/build.py, jobs/.
+- C30 DONE (product gaps + Map tab; data/rider.db persistence; demo URL
+  `/?day=2026-11-20&t=20:30&paused=1&speed=60&train=12712`). C32 DONE: CUDA torch 2.15.0+cu132
+  works on RTX 3060; seqnet_v2 (GPU, all 954k groups) test MAE 8.734 vs champion 8.830 (−1.09%,
+  CI < 0), coverage 79.5%. Daily challenger switched to models/seqnet_v2 (jobs/daily.py,
+  tle/ops/prospective.py). seqnet_v2_run1 gitignored. Finished-card tests: 143 passed.
+- Running: C29 (resumed). Then C33: retrain/promote, demo update, commit.
+- Integrator next (C33): integrate, full suite, run jobs/retrain.py with C29's recommended config
+  (PROMOTE), update docs/DEMO.md + jobs/demo_check.py to new champion numbers (connection label
+  17215→12704 is now "tight" under the new policy), browser check, commit.
+
 ## Next concrete step
 After approval: `uv run scripts/download_sources.py --tier core` (then `--tier large`).

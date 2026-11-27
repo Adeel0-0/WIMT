@@ -2,7 +2,9 @@
 
 Time: body `at` > query `at` > query/body `session` (replay clock) > 422, like Phase 4.
 Errors: unknown run/station -> 404, invalid -> 422, rate limited -> 429 (+Retry-After).
-The `CrowdService` lives on `app.state.crowd` (created lazily from the app's engine).
+The `CrowdService` lives on `app.state.crowd` (created lazily from the app's engine), persisted
+in SQLite at TLE_RIDER_DB (see routes/alerts.py::rider_db_path). Reports remember the replay
+session that sent them; the SSE stream publishes `crowd.report` events on that session.
 """
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
+from tle.api.routes.alerts import rider_db_path
 from tle.api.routes.v1 import Stations, _call, _session_or_404, _utc, get_engine
 from tle.rider.contract import CrowdReport, CrowdReportRequest, HandoffRequest, HandoffView
 from tle.rider.crowd import CrowdService, RateLimited
@@ -37,7 +40,7 @@ def get_crowd(request: Request) -> CrowdService:
         with _init_lock:
             svc = getattr(st, "crowd", None)
             if svc is None:
-                svc = st.crowd = CrowdService(get_engine(request))
+                svc = st.crowd = CrowdService(get_engine(request), store_path=rider_db_path())
     return svc
 
 
@@ -62,7 +65,8 @@ def post_report(request: Request, req: CrowdReportIn, at: AtQ = None, session: S
     svc = get_crowd(request)
     when = _resolve(request, req.at, req.session, at, session)
     try:
-        return _call(svc.submit, CrowdReportRequest(**req.model_dump(exclude={"session"})), when)
+        return _call(svc.submit, CrowdReportRequest(**req.model_dump(exclude={"session"})), when,
+                     req.session or session)
     except RateLimited as e:
         raise HTTPException(429, str(e), headers={"Retry-After": str(e.retry_after_s)}) from e
 

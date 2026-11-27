@@ -1,0 +1,374 @@
+{
+  "version": "seqnet/1",
+  "torch": "2.15.0+cu132",
+  "params": {
+    "d": 128,
+    "n_heads": 4,
+    "n_layers": 3,
+    "dropout": 0.05,
+    "lr": 0.002,
+    "weight_decay": 0.0001,
+    "batch_groups": 2048,
+    "epochs": 24,
+    "patience": 24,
+    "warmup_frac": 0.02,
+    "clip": 1.0,
+    "seed": 17,
+    "threads": 8,
+    "use_history": true,
+    "max_minutes": 60.0,
+    "k_max": 16,
+    "device": "auto",
+    "amp": "auto"
+  },
+  "device_info": {
+    "device": "cuda",
+    "amp": "bfloat16",
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "torch": "2.15.0+cu132",
+    "cuda": "13.2",
+    "gpu_peak_allocated_mb": 485,
+    "gpu_peak_reserved_mb": 740
+  },
+  "net_cfg": {
+    "n_g": 35,
+    "n_t": 20,
+    "n_cat": 20,
+    "k_max": 16,
+    "d": 128,
+    "n_heads": 4,
+    "n_layers": 3,
+    "dropout": 0.05,
+    "hist_feats": 5
+  },
+  "stats": {
+    "g_num": {
+      "d_last": [
+        39.39188621383821,
+        74.95763917103403
+      ],
+      "d_prev": [
+        39.47042777365734,
+        75.0959277716139
+      ],
+      "d_trend": [
+        1.1670007853060511,
+        10.469589684813219
+      ],
+      "dwell_over_min": [
+        2.1652350749139835,
+        7.5775612214672226
+      ],
+      "evidence_age_min": [
+        16.00758647594107,
+        18.600715662109767
+      ],
+      "n_reported_so_far": [
+        22.416683912695376,
+        22.326602530657894
+      ],
+      "progress": [
+        0.5013068645743143,
+        0.2710424320963267
+      ],
+      "stops_total": [
+        28.36101686766129,
+        16.815305083237643
+      ],
+      "hist_issue_delay_med": [
+        32.62302454753303,
+        54.97996836417717
+      ],
+      "ctx_ahead_headway_min": [
+        0.0,
+        1.0
+      ],
+      "ctx_ahead_delay": [
+        0.0,
+        1.0
+      ],
+      "ctx_ahead_trend": [
+        0.0,
+        1.0
+      ],
+      "ctx_same_dir_30m": [
+        0.0,
+        1.0
+      ],
+      "ctx_opp_dir_30m": [
+        0.0,
+        1.0
+      ],
+      "ctx_issue_stn_delay_med_60m": [
+        0.0,
+        1.0
+      ],
+      "ctx_net_delay_med_60m": [
+        0.0,
+        1.0
+      ]
+    },
+    "t_num": {
+      "sched_gap_min": [
+        60.32564590015503,
+        65.42803426518292
+      ],
+      "stops_ahead": [
+        4.976934249410537,
+        3.222820947647552
+      ],
+      "horizon_min": [
+        44.308632503428065,
+        68.02537115058676
+      ],
+      "target_day_offset": [
+        0.1600881462080048,
+        0.3959020027620245
+      ],
+      "hist_target_delay_med": [
+        34.145835374844395,
+        48.97966115995694
+      ],
+      "hist_delta_med": [
+        5.487799545321427,
+        20.277367942533413
+      ],
+      "hist_station_delay_med": [
+        22.96044316594048,
+        21.081061203770837
+      ],
+      "log1p_hist_n": [
+        2.481506854270393,
+        1.2622688096728112
+      ],
+      "ctx_target_arrivals_30m": [
+        0.0,
+        1.0
+      ],
+      "ctx_target_stn_delay_med_60m": [
+        0.0,
+        1.0
+      ]
+    },
+    "category_vocab": [
+      "AMTB",
+      "DMU",
+      "DRNT",
+      "EMU",
+      "GBR",
+      "INGL",
+      "JSH",
+      "MEMU",
+      "MEX",
+      "PAS",
+      "PEXP",
+      "RAJ",
+      "SHT",
+      "SUB",
+      "SUF",
+      "TEJ",
+      "TOD",
+      "VNDB",
+      "VNDM",
+      "VNDS"
+    ]
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_pinball": 3.6154,
+      "valid_pinball": 3.145,
+      "lr": 0.0019975857267628514,
+      "seconds": 32.4,
+      "gpu_peak_mb": 483
+    },
+    {
+      "epoch": 2,
+      "train_pinball": 2.8857,
+      "valid_pinball": 3.0001,
+      "lr": 0.0019794518635940367,
+      "seconds": 30.2,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 3,
+      "train_pinball": 2.7717,
+      "valid_pinball": 2.9119,
+      "lr": 0.0019438698345371887,
+      "seconds": 30.4,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 4,
+      "train_pinball": 2.7155,
+      "valid_pinball": 2.8928,
+      "lr": 0.0018914735055010796,
+      "seconds": 29.0,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 5,
+      "train_pinball": 2.6834,
+      "valid_pinball": 2.8951,
+      "lr": 0.001823196275946089,
+      "seconds": 32.0,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 6,
+      "train_pinball": 2.6472,
+      "valid_pinball": 2.889,
+      "lr": 0.001740254451105717,
+      "seconds": 41.8,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 7,
+      "train_pinball": 2.6273,
+      "valid_pinball": 2.8889,
+      "lr": 0.0016441255744638883,
+      "seconds": 82.8,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 8,
+      "train_pinball": 2.6127,
+      "valid_pinball": 2.8542,
+      "lr": 0.0015365221064779467,
+      "seconds": 66.3,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 9,
+      "train_pinball": 2.5887,
+      "valid_pinball": 2.8679,
+      "lr": 0.001419360918440227,
+      "seconds": 38.7,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 10,
+      "train_pinball": 2.5644,
+      "valid_pinball": 2.8939,
+      "lr": 0.0012947291449210993,
+      "seconds": 35.6,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 11,
+      "train_pinball": 2.5429,
+      "valid_pinball": 2.8799,
+      "lr": 0.0011648470031054108,
+      "seconds": 33.5,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 12,
+      "train_pinball": 2.5221,
+      "valid_pinball": 2.8782,
+      "lr": 0.0010320282413666415,
+      "seconds": 32.2,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 13,
+      "train_pinball": 2.4946,
+      "valid_pinball": 2.8926,
+      "lr": 0.0008986389216563799,
+      "seconds": 36.5,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 14,
+      "train_pinball": 2.4693,
+      "valid_pinball": 2.9392,
+      "lr": 0.0007670552699684745,
+      "seconds": 38.0,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 15,
+      "train_pinball": 2.4426,
+      "valid_pinball": 2.9404,
+      "lr": 0.0006396213457387616,
+      "seconds": 35.6,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 16,
+      "train_pinball": 2.4178,
+      "valid_pinball": 2.9722,
+      "lr": 0.0005186072842667573,
+      "seconds": 32.5,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 17,
+      "train_pinball": 2.3924,
+      "valid_pinball": 2.9601,
+      "lr": 0.00040616885603780406,
+      "seconds": 33.7,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 18,
+      "train_pinball": 2.3714,
+      "valid_pinball": 2.996,
+      "lr": 0.0003043090633645721,
+      "seconds": 39.5,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 19,
+      "train_pinball": 2.3537,
+      "valid_pinball": 3.0014,
+      "lr": 0.00021484245847361162,
+      "seconds": 33.4,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 20,
+      "train_pinball": 2.3382,
+      "valid_pinball": 3.0075,
+      "lr": 0.00013936281868221533,
+      "seconds": 32.5,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 21,
+      "train_pinball": 2.3278,
+      "valid_pinball": 3.0278,
+      "lr": 7.921475450694049e-05,
+      "seconds": 31.3,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 22,
+      "train_pinball": 2.3194,
+      "valid_pinball": 3.0406,
+      "lr": 3.546975648303685e-05,
+      "seconds": 93.6,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 23,
+      "train_pinball": 2.314,
+      "valid_pinball": 3.0416,
+      "lr": 8.90710740189371e-06,
+      "seconds": 99.3,
+      "gpu_peak_mb": 485
+    },
+    {
+      "epoch": 24,
+      "train_pinball": 2.312,
+      "valid_pinball": 3.0418,
+      "lr": 0.0,
+      "seconds": 39.3,
+      "gpu_peak_mb": 485
+    }
+  ],
+  "best_epoch": 8,
+  "train_groups": 954468,
+  "valid_groups": 60000,
+  "fit_seconds": 1067.39
+}

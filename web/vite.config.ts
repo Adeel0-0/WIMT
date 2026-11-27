@@ -8,6 +8,7 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: true } },
   },
-  build: { outDir: "dist", emptyOutDir: true },
+  // the MapLibre chunk (~815 kB) is lazy-loaded by the Map tab only
+  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 900 },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 });
