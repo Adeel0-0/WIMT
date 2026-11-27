@@ -1,0 +1,18 @@
+16:22:16 split {"train": ["2026-10-08", "2026-11-08"], "calib": ["2026-11-10", "2026-11-16"], "test": ["2026-11-18", "2026-11-24"]} features v=2r20261127
+16:22:17 features 2026-10-08..2026-10-11: 942,417 rows
+16:22:18 features 2026-10-12..2026-10-15: 994,161 rows
+16:22:19 features 2026-10-16..2026-10-19: 1,007,957 rows
+16:22:19 features 2026-10-20..2026-10-23: 981,830 rows
+16:22:20 features 2026-10-24..2026-10-27: 485,372 rows
+16:22:21 features 2026-10-28..2026-10-31: 977,974 rows
+16:22:21 features 2026-11-01..2026-11-04: 985,152 rows
+16:22:22 features 2026-11-05..2026-11-08: 1,004,491 rows
+16:22:23 features 2026-11-09..2026-11-12: 1,011,220 rows
+16:22:24 features 2026-11-13..2026-11-16: 989,106 rows
+16:22:25 features 2026-11-17..2026-11-20: 1,001,134 rows
+16:22:25 features 2026-11-21..2026-11-24: 1,015,926 rows
+16:22:30 rows train=6,000,000 calib=1,750,813 holdout=1,768,824
+16:32:18 candidate fitted (602s)
+16:34:34 gate: promote=True dry_run=False reasons=['all gate checks passed']
+16:34:34 PROMOTED -> models\lgbm_q_r20261127 (CHAMPION.json updated)
+16:34:34 done in 739s -> reports\retrain_20261127T162216.md

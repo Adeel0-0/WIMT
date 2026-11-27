@@ -1,7 +1,8 @@
 # Demo cue sheet (3 minutes)
 
 This follows the research brief's §7 "Three-minute judging sequence". Every fact below was
-checked against the real-lake API (`LakeEngine`, champion `lgbm_q_v2`) on 2026-11-27. Re-check
+checked against the real-lake API (`LakeEngine`) on 2026-11-27, first with champion `lgbm_q_v2`
+and again after promoting `lgbm_q_r20261127` (all forecast beats stayed within ±2 min). Re-check
 them all with one command before you present:
 
 ```bash
@@ -18,7 +19,7 @@ or drop the beat.
 | Route | Status | What it needs |
 |---|---|---|
 | **A. Indian live** | **Not available.** We have no permitted live provider. pjay-in publishes each day only after the runs end. | A licensed feed (RailRadar paid tier / CRIS). Outreach is drafted in `outreach/`, not sent. |
-| **B. Reproducible replay** | **This is the demo.** We replay **Friday 2026-11-20**, a held-out test day the model never trained or calibrated on. | Nothing; it is deterministic. |
+| **B. Reproducible replay** | **This is the demo.** We replay **Friday 2026-11-20**, a held-out test day the model never trained or calibrated on (the current champion's holdout is 2026-11-18..24). | Nothing; it is deterministic. |
 
 Say it plainly: *"This is a replay, not live. The data is NTES history published by pjay-in
 (CC BY 4.0). The engine only sees reports that were available at the replay instant, the same
@@ -27,9 +28,11 @@ way a live feed would reach it."* The replay bar always shows the amber **REPLAY
 ## Setup (before the judges arrive)
 
 1. Start the API with the lake engine. Run `demo_check.py`; it must show all PASS.
-2. Open **http://127.0.0.1:8000/#/** (the API serves the built `web/dist`). The replay session
-   opens at **20:30 IST** and plays at 60×. **Press pause right away.**
-3. Keep three tabs ready: `#/` (Corridor), `#/connections`, `#/scoreboard`.
+2. Open **http://127.0.0.1:8000/?day=2026-11-20&t=20:30&paused=1&speed=60&train=12712**
+   (the API serves the built `web/dist`). It opens **paused at 20:30 IST** with 12712's panel
+   already open; press play when you want the clock to move.
+3. Keep four tabs ready: `#/` (Corridor), `#/map` (same trains on a geographic map; track drawn
+   as straight lines between stations), `#/connections`, `#/scoreboard`.
 4. The corridor is the BZA (Vijayawada) corridor: NDD · TDD · EE · **BZA** · TEL · BPP · CLX · OGL.
 
 All times on screen are IST (UTC+5:30). The scrubber covers the current IST day.
@@ -75,12 +78,13 @@ makes up time before Vijayawada. The window is an 80% range, and the badge says 
 
 **Changed transfer margin (clock 21:00).** Open **#/connections**. Inbound **17215** (MTM–DMM
 Exp) at **BZA**, onward **12704** Falaknuma SF Exp, walk **10 min**:
-- **At risk.** Margins **−14.9 / +15.0 min**, tier AGING. Below it: "Based on 25 past days: 92%
-  made it" (23/25, training days only).
+- **Tight.** Margins **−14.9 / +15.0 min** (on margins alone: at risk), tier AGING. Below it:
+  "Based on 25 past days: 92% made it" (23/25, training days only).
 - The 17215 report "Left GDV 9 min late at 20:39" moved the margins from −16.9/+15.4 (before
   20:41) to −14.8/+14.4.
-- Say: *"The label comes only from today's margins. The history is shown next to it, not mixed
-  in. The thresholds are a policy decision, in `tle/rider/policy.py`."*
+- Say: *"Today's margins alone say at risk. With 10 or more past days for the same two trains,
+  history may move the label one step — 23 of 25 lifts it to tight. History never turns a miss
+  into a make. The rule is a policy in `tle/rider/policy.py`."*
 
 **Network what-if (optional, ~10 s; clock 21:00–21:30).** In the hold panel, hold **12704 at BZA for
 15 min**:
@@ -125,6 +129,10 @@ Open **#/scoreboard** (from `reports/scoreboard_v2.md`; definitions are on the p
   The 95% CI comes from resampling whole days and is below 0 in every bucket.
 - **80% window: 79.1–80.5% coverage in every freshness × horizon cell.** Median width 8.8 min
   (0–15 min ahead) to 35.6 min (90–180).
+- **Since then:** a rolling retrain on fresher days was promoted only after it passed the gate
+  (`reports/retrain_20261127T162216.md`): holdout 2026-11-18..24, MAE **8.9** vs 9.0 (v2) vs 14.1
+  (carry-forward), coverage 79.0%. On the first never-seen day (2026-11-24) the frozen v2 scored
+  8.81 vs 13.92 (`reports/prospective/summary.md`).
 - **Stress test:** with evidence aged up to 30 min, v1's coverage fell to **67.7%**. v2 (trained
   on aged evidence, calibrated per freshness) holds **79.2%**. MAE is unchanged.
 - **Negative result:** corridor context features improved MAE by only 0.13%, so they were not

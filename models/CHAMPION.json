@@ -1,11 +1,46 @@
 {
-  "model_dir": "models/lgbm_q_v2",
-  "promoted_at": "2026-11-27T07:13:29+00:00",
+  "model_dir": "models/lgbm_q_r20261127",
+  "promoted_at": "2026-11-27T16:34:34+00:00",
   "evidence": {
-    "note": "initial pointer (C25): lgbm_q_v2 chosen in Phase 2; see reports/scoreboard_v2.md and reports/lag_stress_v2.md",
-    "test": ["2026-11-14", "2026-11-23"],
-    "test_mae": {"lgbm_q": 8.830, "carry_forward": 13.985},
-    "coverage_80": 0.797
+    "report": "reports/retrain_20261127T162216.md",
+    "checks": {
+      "mae": {
+        "15-30": {
+          "delta": -0.07907302960472773,
+          "pct": -1.315299255402255,
+          "ci_lo": -0.09050084837375917,
+          "ci_hi": -0.06624022566001464,
+          "pass": true
+        },
+        "30-60": {
+          "delta": -0.12214696506671174,
+          "pct": -1.4071019172955643,
+          "ci_lo": -0.14135328477278494,
+          "ci_hi": -0.10120814579499872,
+          "pass": true
+        }
+      },
+      "coverage": {
+        "FRESH": {
+          "coverage": 0.7892852675406985,
+          "pass": true
+        },
+        "AGING": {
+          "coverage": 0.7929289467331472,
+          "pass": true
+        },
+        "STALE": {
+          "coverage": 0.787699238111086,
+          "pass": true
+        }
+      }
+    },
+    "replaced": "lgbm_q_v2"
   },
-  "history": []
+  "history": [
+    {
+      "model_dir": "models/lgbm_q_v2",
+      "promoted_at": "2026-11-27T07:13:29+00:00"
+    }
+  ]
 }

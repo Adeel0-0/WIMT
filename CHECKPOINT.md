@@ -221,7 +221,21 @@ assistant, alerts, etc. User wants **as much Indian data as possible**; preproce
   works on RTX 3060; seqnet_v2 (GPU, all 954k groups) test MAE 8.734 vs champion 8.830 (−1.09%,
   CI < 0), coverage 79.5%. Daily challenger switched to models/seqnet_v2 (jobs/daily.py,
   tle/ops/prospective.py). seqnet_v2_run1 gitignored. Finished-card tests: 143 passed.
-- Running: C29 (resumed). Then C33: retrain/promote, demo update, commit.
+- C29 DONE: spike/terminal_jump/time_inversion label rules (636 live, 353 archive), relabel run
+  (pjay_live eligible 4,839,499→4,837,275; pjay_2025 0→16,275,706), disrupted= and
+  archive_evidence= builder flags; ablation: archive +5.3% worse, disrupted +2.0% overall
+  (−14% on disrupted runs) → champion recipe stays v2 live-only. Ran 2 h (orphaned duplicate
+  run after the usage-limit cut; my stop attempt was permission-denied; it finished on its own).
+- Committed `bd2cda9` (Phase 7 integration). Suite 294 py + 67 web.
+- C33 DONE: retrain PROMOTED `models/lgbm_q_r20261127` (train 10-08..11-08, calib 11-10..16,
+  holdout 11-18..24: MAE 8.9 vs v2 9.0 vs CF 14.1; coverage 79.0%; report
+  reports/retrain_20261127T162216.md). Replay window now 2026-11-18..24 (still contains demo day
+  11-20). demo_check updated (window, connection label "tight") → 56/56 PASS. DEMO.md updated
+  (paused cue URL, Map tab, tight label + policy wording, promotion numbers). Browser-verified:
+  cue URL opens paused with 12712 panel; Map tab shows 31 trains with OSM tiles.
+- PHASE 7 DONE. Remaining for the user: GitHub/HF repo + push, Docker Desktop upgrade, API keys,
+  weather (METAR approved but not selected). Seqnet_v2 is challenger, not champion (LightGBM kept
+  for CPU serving + SHAP).
 - Integrator next (C33): integrate, full suite, run jobs/retrain.py with C29's recommended config
   (PROMOTE), update docs/DEMO.md + jobs/demo_check.py to new champion numbers (connection label
   17215→12704 is now "tight" under the new policy), browser check, commit.
