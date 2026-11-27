@@ -1,0 +1,27 @@
+# Rail ETA daily pipeline (card C26), started by tle-daily.timer at 06:00 IST.
+# Exit code 2 from jobs/daily.py (pipeline check failed) marks the unit failed: see
+#   journalctl -u tle-daily.service -n 200
+[Unit]
+Description=Rail ETA daily pipeline (sync, audit, features, score, drift, notify)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=raileta
+Group=raileta
+WorkingDirectory=/opt/rail-eta
+EnvironmentFile=/etc/rail-eta/env
+# Optional HF backup of the lake: the leading "-" ignores failure (e.g. HF_LAKE_REPO unset).
+ExecStartPre=-/opt/rail-eta/.venv/bin/python deploy/hf_sync.py stamp
+ExecStart=/opt/rail-eta/.venv/bin/python jobs/daily.py
+ExecStartPost=-/opt/rail-eta/.venv/bin/python deploy/hf_sync.py push --message "vm daily: lake update"
+# Reload the API so it serves the refreshed lake/champion ("+" = run with full privileges).
+ExecStartPost=+/bin/systemctl try-restart tle-api.service
+TimeoutStartSec=3600
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/rail-eta/data /opt/rail-eta/reports /opt/rail-eta/models

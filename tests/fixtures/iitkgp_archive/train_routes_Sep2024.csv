@@ -1,0 +1,5 @@
+stnSerialNumber,trainNumber,trainName,station_code,station_name,distance,arrivalTime,departureTime
+1,12345,TEST EXPRESS,NDLS,NEW DELHI,0,Source,22:30
+2,12345,TEST EXPRESS,AGC,AGRA CANTT,195,23:10,23:15
+3,12345,TEST EXPRESS,GWL,GWALIOR,313,00:25,00:30
+4,12345,TEST EXPRESS,BPL,BHOPAL,701,05:00,Destination

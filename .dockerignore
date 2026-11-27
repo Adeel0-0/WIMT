@@ -1,0 +1,28 @@
+# Build context for the Rail ETA image (card C26). Lake is mounted at runtime, never baked in.
+.git
+.github
+.claude
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+.env.*
+data/
+outreach/
+scripts/
+tests/
+docs/
+deploy/*
+!deploy/hf_sync.py
+!deploy/start.sh
+*.log
+reports/*.log
+reports_train_v1.log
+# web: build from sources inside the node stage
+web/node_modules
+web/dist
+web/tsconfig.tsbuildinfo
+# offline-only models (torch); the API serves LightGBM only
+models/seqnet*
+CHECKPOINT.md

@@ -1,0 +1,65 @@
+rows train=6,000,000 calib=1,768,537 test=2,496,862
+fit done 288s
+[
+ {
+  "model": "schedule",
+  "group": "all",
+  "n": 1893489,
+  "n_runs": 15592,
+  "mae": 45.14213074382793,
+  "median_ae": 22.0,
+  "p90_ae": 112.0,
+  "bias": -43.93680449160254,
+  "within5": 0.16597297370092987,
+  "coverage": 0.01984220663547557,
+  "width_median": 0.0,
+  "pinball": 22.571065371913964,
+  "interval_score": 451.42130743827937
+ },
+ {
+  "model": "carry_forward",
+  "group": "all",
+  "n": 1893489,
+  "n_runs": 15592,
+  "mae": 13.985367224208854,
+  "median_ae": 8.0,
+  "p90_ae": 34.0,
+  "bias": -5.290846157543033,
+  "within5": 0.4110676111664763,
+  "coverage": 0.05372885715206162,
+  "width_median": 0.0,
+  "pinball": 6.992683612104427,
+  "interval_score": 139.85367224208858
+ },
+ {
+  "model": "hist_recovery",
+  "group": "all",
+  "n": 1893489,
+  "n_runs": 15592,
+  "mae": 11.988928375079022,
+  "median_ae": 6.0,
+  "p90_ae": 29.0,
+  "bias": -2.186308449639792,
+  "within5": 0.4562413618457778,
+  "coverage": 0.7917437069874713,
+  "width_median": 32.0,
+  "pinball": 3.993986829081931,
+  "interval_score": 59.874962997062845
+ },
+ {
+  "model": "lgbm_q",
+  "group": "all",
+  "n": 1893489,
+  "n_runs": 15592,
+  "mae": 8.824469596071209,
+  "median_ae": 4.447132110595703,
+  "p90_ae": 21.135138416290282,
+  "bias": -1.8661861307655432,
+  "within5": 0.5339645490414785,
+  "coverage": 0.7970064785166431,
+  "width_median": 22.450092315673828,
+  "pinball": 2.9408420051976725,
+  "interval_score": 44.10291217557413
+ }
+]
+done in 423s -> reports\scoreboard.md

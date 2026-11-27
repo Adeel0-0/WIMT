@@ -1,0 +1,97 @@
+# Daily pipeline (card C26): restore lake from a private HF dataset -> jobs/daily.py -> push back.
+# 00:30 UTC = 06:00 IST. Configure in repo Settings -> Secrets and variables -> Actions:
+#   variable HF_LAKE_REPO = <hf-user>/rail-eta-lake   (private dataset repo)
+#   secret   HF_TOKEN     = HF access token with write access to that repo
+# Without HF_LAKE_REPO the workflow succeeds with a notice and does nothing.
+# jobs/daily.py exit codes: 0 ok (push lake + reports); 2 pipeline check failed (job fails,
+# nothing pushed); anything else = crash (job fails, nothing pushed). Reports are always kept
+# as a run artifact for diagnosis.
+name: daily
+
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: lake-writer          # shared with retrain.yml: one lake writer at a time
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONIOENCODING: utf-8
+      HF_LAKE_REPO: ${{ vars.HF_LAKE_REPO }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TLE_LAKE: data/lake
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$HF_LAKE_REPO" ]; then
+            echo "::notice title=daily skipped::HF_LAKE_REPO is not set (Settings -> Variables). Nothing to do."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$HF_TOKEN" ]; then
+            echo "::error title=daily misconfigured::HF_LAKE_REPO is set but secret HF_TOKEN is missing."
+            exit 1
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.enabled == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          version: "0.13.6"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install
+        if: steps.cfg.outputs.enabled == 'true'
+        run: uv python install 3.12 && uv sync --frozen --no-default-groups
+      - name: Restore lake (+ model/report overlays) from HF
+        if: steps.cfg.outputs.enabled == 'true'
+        run: uv run python deploy/hf_sync.py pull --lake "$TLE_LAKE"
+      - name: Run daily pipeline
+        id: daily
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          set +e
+          uv run python jobs/daily.py
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -eq 2 ]; then
+            echo "::error title=daily pipeline failed::jobs/daily.py exited 2 (pipeline check failed); lake not pushed."
+          elif [ "$code" -ne 0 ]; then
+            echo "::error title=daily pipeline crashed::jobs/daily.py exited $code; lake not pushed."
+          fi
+          exit 0
+      - name: Push changed lake partitions to HF
+        if: steps.cfg.outputs.enabled == 'true' && steps.daily.outputs.code == '0'
+        run: |
+          uv run python deploy/hf_sync.py changed --lake "$TLE_LAKE" | head -50
+          uv run python deploy/hf_sync.py push --lake "$TLE_LAKE" \
+            --message "daily ${{ github.run_id }}: lake update"
+      - name: Push reports to HF
+        if: steps.cfg.outputs.enabled == 'true' && steps.daily.outputs.code == '0'
+        run: |
+          uv run python deploy/hf_sync.py push-artifacts --dir reports --prefix _artifacts/reports \
+            --ignore "*.log" --message "daily ${{ github.run_id }}: reports"
+      - name: Keep reports as a run artifact
+        if: always() && steps.cfg.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-reports-${{ github.run_id }}
+          path: reports/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Fail on pipeline error
+        if: steps.cfg.outputs.enabled == 'true' && steps.daily.outputs.code != '0'
+        run: |
+          echo "jobs/daily.py exit code: ${{ steps.daily.outputs.code }}"
+          exit 1

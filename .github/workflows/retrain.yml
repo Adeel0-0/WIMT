@@ -1,0 +1,85 @@
+# Weekly retrain (card C26): restore lake -> jobs/retrain.py -> upload models/ + reports to HF.
+# Dry run by default (scheduled runs always); promoting a new champion needs a manual dispatch
+# with dry_run = false. Uses the same HF_LAKE_REPO variable / HF_TOKEN secret as daily.yml.
+name: retrain
+
+on:
+  schedule:
+    - cron: "30 2 * * 0"      # Sundays 02:30 UTC = 08:00 IST, after the daily run
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: train + evaluate + gate, but do not promote the champion"
+        type: boolean
+        default: true
+
+concurrency:
+  group: lake-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONIOENCODING: utf-8
+      HF_LAKE_REPO: ${{ vars.HF_LAKE_REPO }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TLE_LAKE: data/lake
+      # schedule events carry no inputs -> always a dry run
+      DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$HF_LAKE_REPO" ]; then
+            echo "::notice title=retrain skipped::HF_LAKE_REPO is not set (Settings -> Variables). Nothing to do."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$HF_TOKEN" ]; then
+            echo "::error title=retrain misconfigured::HF_LAKE_REPO is set but secret HF_TOKEN is missing."
+            exit 1
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.enabled == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          version: "0.13.6"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install
+        if: steps.cfg.outputs.enabled == 'true'
+        run: uv python install 3.12 && uv sync --frozen --no-default-groups
+      - name: Restore lake (+ model overlays) from HF
+        if: steps.cfg.outputs.enabled == 'true'
+        run: uv run python deploy/hf_sync.py pull --lake "$TLE_LAKE"
+      - name: Retrain
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          echo "dry_run=$DRY_RUN"
+          if [ "$DRY_RUN" = "true" ]; then
+            uv run python jobs/retrain.py --dry-run
+          else
+            uv run python jobs/retrain.py
+          fi
+      - name: Upload models + reports to HF
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          uv run python deploy/hf_sync.py push-artifacts --dir models --prefix _artifacts/models \
+            --ignore "seqnet*/**" --message "retrain ${{ github.run_id }} (dry_run=$DRY_RUN): models"
+          uv run python deploy/hf_sync.py push-artifacts --dir reports --prefix _artifacts/reports \
+            --ignore "*.log" --message "retrain ${{ github.run_id }} (dry_run=$DRY_RUN): reports"
+      - name: Keep reports as a run artifact
+        if: always() && steps.cfg.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrain-reports-${{ github.run_id }}
+          path: reports/
+          retention-days: 30
+          if-no-files-found: ignore

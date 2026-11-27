@@ -1,0 +1,24 @@
+{
+ "version": "2",
+ "rates": {
+  "d_last": 0.0,
+  "evidence_age_min": 0.0,
+  "d_prev": 0.054878983281679936,
+  "d_trend": 0.054878983281679936,
+  "dwell_over_min": 0.5300819798009777,
+  "horizon_min": 0.0,
+  "sched_gap_min": 0.0,
+  "stops_ahead": 0.0,
+  "stops_total": 0.0,
+  "progress": 0.0,
+  "n_reported_so_far": 0.0,
+  "hour_ist": 0.0,
+  "weekday": 0.0,
+  "target_day_offset": 0.0,
+  "hist_target_delay_med": 0.18039211195597457,
+  "hist_issue_delay_med": 0.054988475830774715,
+  "hist_delta_med": 0.21904800150214992,
+  "hist_station_delay_med": 0.14462459820705167,
+  "hist_n": 0.0
+ }
+}

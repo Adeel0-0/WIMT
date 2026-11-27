@@ -1,0 +1,39 @@
+[project]
+name = "tle"
+version = "0.1.0"
+description = "Stop-level train ETA forecaster for Indian Railways"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "polars>=1.20",
+    "pyarrow>=18",
+    "duckdb>=1.1",
+    "huggingface_hub>=0.25",
+    "tzdata>=2026.6",
+    "lightgbm>=4.7.0",
+    "fastapi>=0.165.0",
+    "uvicorn[standard]>=0.54.0",
+    "httpx>=0.29.0",
+    "anthropic>=2.14.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+# Offline neural challenger (tle/models/seqnet) only. Serving never imports torch, so
+# Docker/CI skip this group (`--no-default-groups` / `--no-group seq`): ~3 GB of CUDA wheels.
+seq = ["torch>=2.15.0"]
+
+[tool.uv]
+default-groups = ["dev", "seq"]   # local dev keeps torch installed
+
+[project.scripts]
+tle = "tle.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tle"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
