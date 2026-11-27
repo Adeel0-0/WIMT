@@ -13,20 +13,21 @@ from tle.serve.contract import StopForecast
 def overdue_policy(fc: StopForecast, now: datetime) -> StopForecast:
     """Return the forecast to display for a stop whose median ETA is already in the past.
 
-    TODO(you): decide this (5-10 lines). Options and trade-offs:
-      - Hold: keep the ETA where it was and mark `overdue=True` ("awaiting confirmation").
-        Honest about missing evidence, but the ETA shown is in the past.
-      - Slide: move the ETA to `now` (+ a few minutes) every refresh. Looks live, but it
-        invents progress the data does not show (the research brief warns against this).
-      - Widen: keep the median, extend `window.hi` to at least `now + k` so the window still
-        contains plausible arrivals.
+    Policy (default chosen 2026-11-27): HOLD + WIDEN.
+      - The median ETA is held where the model put it; it is never slid forward, because
+        sliding invents progress the data doesn't show (research brief).
+      - The window's late edge is pushed to at least now + 10 min, so the displayed range
+        still contains where the train plausibly is.
+      - The rider is told plainly that the arrival is unconfirmed and for how long.
     The engine calls this only when fc.eta < now and the stop has no reported arrival.
-
-    Placeholder until you replace it: hold the ETA, mark overdue, keep the window but make
-    sure its upper edge is not already in the past.
     """
+    late_by = (now - fc.eta).total_seconds() / 60 if fc.eta is not None else 0.0
     w = fc.window
-    if w is not None and w.hi < now:
-        w = w.model_copy(update={"hi": now + timedelta(minutes=5)})
-    return fc.model_copy(update={"overdue": True, "window": w,
-                                 "reasons": [*fc.reasons, "Awaiting arrival confirmation"]})
+    if w is not None and w.hi < now + timedelta(minutes=OVERDUE_HI_MARGIN_MIN):
+        w = w.model_copy(update={"hi": now + timedelta(minutes=OVERDUE_HI_MARGIN_MIN)})
+    note = ("Awaiting arrival confirmation" if late_by < 30
+            else f"Arrival not confirmed {late_by:.0f} min after the expected time")
+    return fc.model_copy(update={"overdue": True, "window": w, "reasons": [*fc.reasons, note]})
+
+
+OVERDUE_HI_MARGIN_MIN = 10

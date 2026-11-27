@@ -1,9 +1,12 @@
 # CHECKPOINT — Train Delay & Dynamic ETA Predictor (India only)
 
-**Status:** Phase 0 (data access) — IN PROGRESS
+**Status:** ALL PHASES (0–6) COMPLETE — session closed by user 2026-11-27. Writer released.
+No processes running (dev API on :8000 stopped). Resume: read "Remaining user decisions" below.
 **Owner:** Claude session (writer). Release when paused.
 **Last updated:** 2026-11-26
-**Git:** not a git repo yet.
+**Git:** repo initialised 2026-11-27 on branch `main`; first commit `56de400` (267 files,
+no remote). Ignored: data/, .venv, web/node_modules, web/dist, experimental models
+(lgbm_q_v1, lgbm_q_v3_*), reports/prospective/scores.parquet.
 
 ## Objective
 Build the full India-only system described in the research brief

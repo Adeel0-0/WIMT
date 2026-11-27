@@ -139,8 +139,9 @@ def test_2025_sample_mapping(b2025):
     assert wena["act_arr"] is None and wena["act_dep"] is None
     assert a["known_at"].null_count() == a.height
     assert G(b2025, "exception").height == 0
-    # placeholder policy: unknown reported flag -> not eligible
-    assert not a["label_eligible"].any()
+    # label policy: archive source with unknown reported flag -> eligible iff an arrival exists
+    assert a["label_eligible"].to_list() == a["act_arr"].is_not_null().to_list()
+    assert not a.filter(pl.col("station") == "WENA")["label_eligible"].any()
 
 
 def test_live_overnight_reported_and_availability(live_batch):

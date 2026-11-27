@@ -271,14 +271,6 @@ def assess(engine, req: ConnectionRequest, at: datetime, paired=_AUTO) -> Connec
     out_gone = d.kind == "actual"
     decided = (a.kind == "actual" and out_gone) or (out_gone and best is not None and best < 0)
     gone_first = out_gone and a.kind != "actual" and d.hi is not None and d.hi <= at
-    if decided:
-        label = classify_connection(worst, best)
-    elif gone_first:                # outbound left before the inbound arrived (inbound has no ETA)
-        label = "missed"
-    elif tier in ("DARK", "EXCEPTION"):
-        label = "unknown"
-    else:
-        label = classify_connection(worst, best)
 
     basis, rate, n, po = "margins", None, None, None
     if ph is not None:
@@ -286,6 +278,15 @@ def assess(engine, req: ConnectionRequest, at: datetime, paired=_AUTO) -> Connec
                        P.day_offset(rin.service_date, rout.service_date), req.walk_min)
         if po is not None:
             basis, rate, n = "paired_history", round(po.rate, 3), po.n
+
+    if decided:                     # both times known: history is irrelevant
+        label = classify_connection(worst, best)
+    elif gone_first:                # outbound left before the inbound arrived (inbound has no ETA)
+        label = "missed"
+    elif tier in ("DARK", "EXCEPTION"):
+        label = "unknown"
+    else:
+        label = classify_connection(worst, best, paired_rate=rate, paired_n=n)
 
     bks: list[Backup] = []
     after = (a.hi or (_utc(a.sched) if a.sched else None))
