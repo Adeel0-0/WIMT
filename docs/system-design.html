@@ -27,7 +27,7 @@ body{background:var(--bg);color:var(--fg);font:400 15.5px/1.62 var(--f-body)}
   display:grid;grid-template-columns:210px minmax(0,1fr);gap:48px}
 nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:13px}
 nav.toc b{display:block;font:700 11px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
-nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:t}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:t -1}
 nav.toc li{counter-increment:t}
 nav.toc a{color:var(--muted);text-decoration:none}
 nav.toc a::before{content:counter(t,decimal-leading-zero) "  ";font-family:var(--f-mono);font-size:11px;color:var(--accent)}
@@ -74,7 +74,8 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
 <div class="wrap">
 <nav class="toc" aria-label="Contents">
   <b>Contents</b>
-  <ol>
+  <ol start="0">
+    <li><a href="#status">Build status</a></li>
     <li><a href="#goals">Requirements</a></li>
     <li><a href="#better">What changed</a></li>
     <li><a href="#capacity">Capacity</a></li>
@@ -98,11 +99,44 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
 
 <main>
 <header class="doc">
-  <span class="eyebrow">System design · HLD + LLD · v1.0</span>
+  <span class="eyebrow">System design · HLD + LLD · v2.0 as built</span>
   <h1>Rail ETA: a stop-level arrival forecaster for Indian Railways</h1>
   <p class="lede">An ETA that changes as new evidence arrives, a calibrated arrival window, and a public record of every forecast it made. It is India-only and runs on free infrastructure until a live feed is approved.</p>
-  <div class="meta"><span>26 Nov 2026</span><span>Pilot corridor: VSKP – RJY – BZA – OGL – NLR – MAS</span><span>Times shown in IST, stored in UTC</span></div>
+  <div class="meta"><span>Designed 26 Nov 2026 · synced with code 28 Nov 2026 (commit baa98fc)</span><span>Pilot corridor: VSKP – RJY – BZA – OGL – NLR – MAS</span><span>Times shown in IST, stored in UTC</span></div>
+  <div class="meta"><span><span class="pill ok">built</span> as designed</span><span><span class="pill warn">changed</span> built differently, reason given</span><span><span class="pill dim">not built</span> still planned</span></div>
 </header>
+
+<section id="status">
+  <h2><span class="n">00</span>Build status</h2>
+  <p>Everything below is checked against the code in this repository. Results come from the reports in <code>reports/</code>; the holdout is 7 service days (18–24 Nov 2026) that the model never trained on, 1.34M forecasts over 10,955 train runs.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Model (holdout)</th><th>MAE, min</th><th>Median error</th><th>Within 5 min</th><th>80% window holds</th><th>Window width</th></tr></thead>
+    <tbody>
+      <tr><td>Carry-forward (baseline)</td><td>14.1</td><td>8.0</td><td>40.8%</td><td>—</td><td>—</td></tr>
+      <tr><td><b>Champion <code>lgbm_q_r20261127</code></b></td><td><b>8.9</b></td><td>4.4</td><td>53.5%</td><td>79.0%</td><td>21.7</td></tr>
+      <tr><td>Challenger <code>seqnet_v2</code> (test 14–23 Nov)</td><td>8.7</td><td>4.4</td><td>53.9%</td><td>79.5%</td><td>21.2</td></tr>
+    </tbody>
+  </table></div>
+  <p>By lead time the champion's MAE is 4.2 / 5.9 / 8.6 / 11.5 / 14.0 min for 0–15 / 15–30 / 30–60 / 60–90 / 90–180 min ahead, against 6.2 / 9.1 / 13.6 / 18.9 / 22.7 for carry-forward. The window holds 78.8–79.2% in every lead-time bucket and 78.8–79.3% in every freshness level. On 24 Nov, a day no model had seen, the previous champion scored 8.8 vs 13.9.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Part</th><th>Status</th><th>Where / note</th></tr></thead>
+    <tbody>
+      <tr><td>Adapters: pjay-in, IIT KGP, datameet</td><td><span class="pill ok">built</span></td><td><code>tle/ingest/</code>. 389k runs, 10,969 trains, 7.39M actuals from 10 Oct–25 Nov</td></tr>
+      <tr><td>Adapters: RailRadar live, CRIS</td><td><span class="pill dim">not built</span></td><td>Waiting on access</td></tr>
+      <tr><td>Weather (METAR, Open-Meteo)</td><td><span class="pill dim">not built</span></td><td>Oct–Nov data has little fog; needs a winter month to test</td></tr>
+      <tr><td>Event lake, one clock, ledger</td><td><span class="pill ok">built</span></td><td><code>tle/lake/</code>, <code>tle/core/clock.py</code>, <code>tle/serve/ledger.py</code></td></tr>
+      <tr><td>Freshness ladder</td><td><span class="pill warn">changed</span></td><td>DARK after 60 min, not 120 (§10)</td></tr>
+      <tr><td>LightGBM quantiles + conformal</td><td><span class="pill ok">built</span></td><td>Strata = lead-time bucket × freshness</td></tr>
+      <tr><td>Corridor (graph) features</td><td><span class="pill warn">changed</span></td><td>Built, but only −0.13% MAE, so left out of the champion</td></tr>
+      <tr><td>Neural challenger</td><td><span class="pill warn">changed</span></td><td>Sequence model, not a GNN (§9.6)</td></tr>
+      <tr><td>2025 archive for training</td><td><span class="pill warn">changed</span></td><td>Made MAE 5.3% worse; champion trains on the daily feed only</td></tr>
+      <tr><td>Delay propagation + hold scenario</td><td><span class="pill ok">built</span></td><td><code>tle/network/</code>: 8,612 stations, 32,173 edges</td></tr>
+      <tr><td>API, SSE, replay, web timeline + map</td><td><span class="pill ok">built</span></td><td>Paths are <code>/api/v1/…</code> (§12)</td></tr>
+      <tr><td>Connections, alerts, chat, crowd, handoff</td><td><span class="pill ok">built</span></td><td>Telegram and Claude need keys; handoff partner is simulated</td></tr>
+      <tr><td>Daily sync, retrain gate, CI, Docker</td><td><span class="pill warn">changed</span></td><td>All files exist; not switched on (no GitHub remote or HF repo yet)</td></tr>
+    </tbody>
+  </table></div>
+</section>
 
 <section id="goals">
   <h2><span class="n">01</span>Requirements</h2>
@@ -121,8 +155,8 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
     <tbody>
       <tr><td>Forecast freshness</td><td>New ETA within 60 s of the observation landing</td><td>Riders compare against NTES. A slow update looks wrong.</td></tr>
       <tr><td>API latency</td><td>p95 &lt; 150 ms for reads</td><td>Reads come from a precomputed latest-forecast table, not run-time inference.</td></tr>
-      <tr><td>Accuracy gate</td><td>Beat carry-forward MAE at 15–60 min lead on held-out days</td><td>The only honest bar. Anything that doesn't clear it stays off.</td></tr>
-      <tr><td>Calibration</td><td>Empirical coverage of the 80% window within 75–85%</td><td>A window that covers 60% is a broken promise.</td></tr>
+      <tr><td>Accuracy gate</td><td>Beat carry-forward MAE at 15–60 min lead on held-out days</td><td>The only honest bar. Anything that doesn't clear it stays off. <span class="pill ok">met</span> 5.9 vs 9.1 and 8.6 vs 13.6 min</td></tr>
+      <tr><td>Calibration</td><td>Empirical coverage of the 80% window within 75–85%</td><td>A window that covers 60% is a broken promise. <span class="pill ok">met</span> 78.8–79.3% in every cell</td></tr>
       <tr><td>Availability</td><td>99% for the API; collection tolerates provider outages</td><td>Student budget. Losing collection days costs more than API downtime.</td></tr>
       <tr><td>Cost</td><td>₹0 until a live feed exists, then about ₹500/month</td><td>Constraint set by the team.</td></tr>
       <tr><td>Reproducibility</td><td>Any reported metric rebuilds from one command and a pinned data version</td><td>Judges audit numbers.</td></tr>
@@ -139,7 +173,7 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
     <div class="card"><h4>Live and replay share one clock</h4><p>A single <code>Clock</code> interface drives both modes. The demo replays a past day with the same code that runs live, so the demo can't diverge from production.</p></div>
     <div class="card"><h4>Forecast ledger as the source of trust</h4><p>Each forecast is written before its actual exists and never edited. The scoreboard is computed from this ledger, which makes the accuracy claim checkable.</p></div>
     <div class="card"><h4>Degradation ladder</h4><p>A freshness state machine picks the model, a widened window, carry-forward, or "ETA unavailable". Stale data changes what's shown instead of silently drifting.</p></div>
-    <div class="card"><h4>Champion and shadow models</h4><p>LightGBM serves. The GNN runs in shadow on the same cases and is promoted only when the ledger shows it wins.</p></div>
+    <div class="card"><h4>Champion and shadow models</h4><p>LightGBM serves. A neural sequence model (seqnet) runs as challenger on the same cases. It is 1.1% better but stays in shadow, because LightGBM runs on a plain CPU and can be explained with SHAP.</p></div>
     <div class="card"><h4>Agent limited to tools</h4><p>The chat assistant can only call structured functions. It cannot invent a platform, a probability or a hold guarantee.</p></div>
   </div>
 </section>
@@ -158,6 +192,7 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
       <tr><td>Live polling (one call per run per min)</td><td>150k calls/hour, so batch or stream only</td><td>2,400 calls/hour</td></tr>
     </tbody>
   </table></div>
+  <p><b>Measured:</b> the daily feed for 10 Oct–25 Nov held 389,024 runs of 10,969 trains (it includes suburban services), 9.49M observations and 7.39M actual times, of which 64% were station-reported. LightGBM retraining took 12 minutes on a laptop CPU.</p>
   <p>Compute is small. One 4-core VM handles all-India feature building and LightGBM inference. The real limits are provider quota and storage of the ledger, which is why the ledger is partitioned by day and corridor and older partitions are compacted.</p>
 </section>
 
@@ -183,15 +218,15 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
           <rect x="16" y="30" width="160" height="44" rx="6"/>
           <rect x="16" y="90" width="160" height="44" rx="6"/>
           <rect x="16" y="150" width="160" height="44" rx="6"/>
-          <rect x="16" y="210" width="160" height="44" rx="6"/>
+          <rect x="16" y="210" width="160" height="44" rx="6" stroke-dasharray="5 4"/>
           <rect x="16" y="270" width="160" height="44" rx="6" stroke-dasharray="5 4"/>
           <rect x="16" y="330" width="160" height="44" rx="6" stroke-dasharray="5 4"/>
         </g>
         <text x="96" y="49" text-anchor="middle" font-weight="600">pjay-in daily (NTES)</text><text x="96" y="65" text-anchor="middle" opacity=".7" font-size="11">next-day stop events</text>
         <text x="96" y="109" text-anchor="middle" font-weight="600">Archives</text><text x="96" y="125" text-anchor="middle" opacity=".7" font-size="11">IIT KGP · pjay 2025 · yadav</text>
         <text x="96" y="169" text-anchor="middle" font-weight="600">Static network</text><text x="96" y="185" text-anchor="middle" opacity=".7" font-size="11">datameet · OSM</text>
-        <text x="96" y="229" text-anchor="middle" font-weight="600">Weather</text><text x="96" y="245" text-anchor="middle" opacity=".7" font-size="11">METAR · Open-Meteo · IMD</text>
-        <text x="96" y="289" text-anchor="middle" font-weight="600">Live API (gated)</text><text x="96" y="305" text-anchor="middle" opacity=".7" font-size="11">RailRadar · CRIS</text>
+        <text x="96" y="229" text-anchor="middle" font-weight="600">Weather</text><text x="96" y="245" text-anchor="middle" opacity=".7" font-size="11">METAR · Open-Meteo · not built</text>
+        <text x="96" y="289" text-anchor="middle" font-weight="600">Live API (gated)</text><text x="96" y="305" text-anchor="middle" opacity=".7" font-size="11">RailRadar · CRIS · not built</text>
         <text x="96" y="349" text-anchor="middle" font-weight="600">Crowd reports</text><text x="96" y="365" text-anchor="middle" opacity=".7" font-size="11">quarantined</text>
         <!-- bus -->
         <g stroke="currentColor" stroke-opacity=".55" fill="none">
@@ -229,8 +264,8 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
         </g>
         <rect x="436" y="350" width="190" height="50" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
         <text x="531" y="52" text-anchor="middle" font-weight="600">Run state engine</text><text x="531" y="68" text-anchor="middle" font-size="11" opacity=".75">position · delay · freshness</text>
-        <text x="531" y="132" text-anchor="middle" font-weight="600">Point-in-time features</text><text x="531" y="148" text-anchor="middle" font-size="11" opacity=".75">own train + corridor + weather</text>
-        <text x="531" y="212" text-anchor="middle" font-weight="600">Models</text><text x="531" y="228" text-anchor="middle" font-size="11" opacity=".75">baselines · LGBM-Q · GNN shadow</text>
+        <text x="531" y="132" text-anchor="middle" font-weight="600">Point-in-time features</text><text x="531" y="148" text-anchor="middle" font-size="11" opacity=".75">own train · evidence age</text>
+        <text x="531" y="212" text-anchor="middle" font-weight="600">Models</text><text x="531" y="228" text-anchor="middle" font-size="11" opacity=".75">baselines · LGBM-Q · seqnet shadow</text>
         <text x="531" y="292" text-anchor="middle" font-weight="600">Calibrate + order</text><text x="531" y="308" text-anchor="middle" font-size="11" opacity=".75">conformal · monotone stops</text>
         <text x="531" y="372" text-anchor="middle" font-weight="700">Forecast ledger</text><text x="531" y="388" text-anchor="middle" font-size="11" opacity=".8">write-once</text>
         <text x="531" y="452" text-anchor="middle" font-weight="600">Evaluator</text><text x="531" y="468" text-anchor="middle" font-size="11" opacity=".75">scoreboard · drift</text>
@@ -282,7 +317,7 @@ figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
       </g>
     </svg>
     </div>
-    <figcaption>Every source goes into one append-only event lake (highlighted). Nothing downstream reads a provider directly, so live, replay and backfill all follow the same path. Actuals reach the evaluator only after forecasts are in the ledger.</figcaption>
+    <figcaption>Every source goes into one append-only event lake (highlighted). Nothing downstream reads a provider directly, so live, replay and backfill all follow the same path. Actuals reach the evaluator only after forecasts are in the ledger. Dashed sources are not connected yet: weather and the live API are still planned, and crowd reports are held back until corroborated.</figcaption>
   </figure>
 
   <div class="tbl"><table>
@@ -313,6 +348,7 @@ class ReplayClock:    # cursor over a past window, speed-controlled
     def seek(self, t: datetime) -&gt; None: ...            # slider
     def now(self) -&gt; datetime: ...</code></pre>
   <p>Because the pjay-in feed lands the day after a run, live mode today is "next-day live": the pipeline runs end to end but forecasts are only replayable. When a minute-level feed is approved, only the adapter changes.</p>
+  <p><span class="pill ok">built</span> <code>tle/core/clock.py</code> and <code>tle/api/replay.py</code>. The replay window is the holdout week, 18–24 Nov 2026. The demo opens paused at a fixed moment with <code>/?day=2026-11-20&amp;t=20:30&amp;paused=1&amp;speed=60&amp;train=12712</code>. A replay session's clock also sets the "now" for every API read (<code>?session=</code>).</p>
 </section>
 
 <section id="model">
@@ -333,43 +369,52 @@ class ReplayClock:    # cursor over a past window, speed-controlled
       <tr><td><code>subscription</code></td><td>sub_id, channel, chat_id_hash, run_id, station, rule, expires_at, last_sent_eta, state</td><td>Alert hysteresis lives here</td></tr>
     </tbody>
   </table></div>
+  <h3>Which actual times count as labels <span class="pill warn">changed</span></h3>
+  <p>The design said "station-reported only". The code (<code>tle/ingest/labels.py</code>, <code>validate.py</code>) adds three rules that drop a time as a label: a <b>spike</b> (delay jumps up by 120+ min and falls back by 120+ min at the next stop), a <b>terminal jump</b> (the run's last reported event jumps up by 360+ min with nothing after it to confirm, such as one arrival at BZA 13 h late), and a <b>time inversion</b> (an arrival stamped 30+ min after the next stop's event). That removed 2,224 of 4.84M live labels. The 2025 archive has no reported flag, so its times count only where an actual time exists. Evidence (inputs) is station-reported observations only, with an assumed 2-minute reporting delay.</p>
 </section>
 
 <section id="storage">
   <h2><span class="n">07</span>Storage layout</h2>
-  <p>Parquet partitioned by service date, queried with DuckDB. Hot serving state lives in SQLite (v0) or Postgres (v1). Partitions are immutable once a day closes; a reprocess writes a new <code>v=</code> version and the manifest points to it.</p>
-<pre><code>lake/
-  raw/{source}/fetched={date}/...          # byte-for-byte copies + manifest.json
-  events/
-    schedule_rev/  service_date=YYYY-MM-DD/part-*.parquet
-    observation/   service_date=.../source=.../part-*.parquet
-    exception/     service_date=.../
-    actual/        service_date=.../
-  ref/  station/v=3/  edge/v=3/  route/v=3/
-  features/ v={feat_ver}/ service_date=.../
-  ledger/   service_date=.../corridor=.../model={ver}/
-  eval/     run={eval_id}/ metrics.parquet  report.html
-models/  {name}/{ver}/ model.txt  calib.json  card.json  features.json
-serving.db                                  # latest forecasts, subscriptions</code></pre>
+  <p>Parquet partitioned by service date, queried with DuckDB and Polars. Hot rider state lives in SQLite. Raw files are streamed from Hugging Face (<code>hf://</code>) instead of downloaded. A reprocess writes a new <code>v=</code> feature version. <span class="pill ok">built</span> as below (from the working tree).</p>
+<pre><code>data/                                     # gitignored; mirrored to a private HF dataset
+  lake/
+    manifest.json                         # sources, licenses, versions
+    events/   schedule_rev/ observation/ exception/ actual/   (service_date=YYYY-MM-DD/)
+    quarantine/                           # rows that failed validation, with reason
+    audit/    {source}-lake.md            # per-source data audit
+    ref/      station/ network/ paired/   # coords, 8,612-node graph, past transfer outcomes
+    features/ v=2/ v=2r20261127/ v=3/ …   # one folder per feature version
+    ledger/   service_date=YYYY-MM-DD/part-&lt;epoch_ms&gt;-&lt;n&gt;.parquet
+  rider.db                                # alert subscriptions, crowd reports
+models/
+  CHAMPION.json                           # pointer + promotion evidence + history
+  lgbm_q_r20261127/  model_q10|q50|q90.txt calib.json card.json meta.json hist/ hist_recovery/
+  seqnet_v2/         model.pt calib.json card.json meta.json
+reports/                                  # scoreboards, ablations, stress tests, retrain reports</code></pre>
 </section>
 
 <section id="modules">
   <h2><span class="n">08</span>Modules and interfaces</h2>
+  <p><span class="pill warn">changed</span> The layout below is the real one. Differences from the plan: state, freshness, issuing and the ledger live together in <code>serve/</code>; there is a <code>geo/</code> package for station coordinates and an <code>ops/</code> package for the daily job and promotion; the yadav, OSM, weather and RailRadar adapters don't exist yet.</p>
 <pre><code>tle/
-  core/      clock.py  ids.py  timeutil.py  config.py
-  ingest/    base.py  pjay.py  iitkgp.py  yadav.py  datameet.py  osm.py
-             metar.py  openmeteo.py  railradar.py  crowd.py  validate.py
+  core/      clock.py  ids.py  schema.py  timeutil.py
+  ingest/    base.py  pjay.py  iitkgp.py  datameet.py  labels.py  validate.py
   lake/      writer.py  reader.py  manifest.py
-  state/     run_state.py  freshness.py
-  features/  own_train.py  corridor.py  weather.py  build.py
-  models/    baselines.py  lgbm_q.py  gnn/  calibrate.py  order.py  registry.py
-  forecast/  issuer.py  ladder.py  ledger.py
-  eval/      join.py  metrics.py  report.py
+  features/  contract.py  build.py  hist.py  context.py
+  models/    baselines.py  lgbm_q.py  calibrate.py  order.py  registry.py  seqnet/
+  serve/     contract.py  engine.py  state.py  issuer.py  ledger.py  policy.py  explain.py  layout.py  fake.py
+  eval/      metrics.py  report.py
   network/   graph.py  propagate.py
-  rider/     connection.py  alerts.py  agent_tools.py  handoff.py
-  api/       app.py  routes/  sse.py
-jobs/        sync_daily.py  backfill.py  train.py  evaluate.py  collector.py
-web/         React + Vite + MapLibre</code></pre>
+  geo/       stations.py  place.py  overrides.json
+  rider/     contract.py  connection.py  paired.py  alerts.py  channels.py  agent.py
+             crowd.py  handoff.py  policy.py
+  ops/       sync.py  prospective.py  promote.py  drift.py  notify.py
+  api/       app.py  sse.py  replay.py  metrics.py  routes/{v1,connections,alerts,chat,crowd,geo}.py
+  audit.py  cli.py
+jobs/        daily.py  retrain.py  train.py  train_seqnet.py  lag_stress.py  ablation_v3.py
+             archive_ablation.py  relabel.py  hold_demo.py  demo_check.py  serve_smoke.py
+web/         React + Vite + TypeScript + MapLibre
+tests/       294 Python tests · web: 67 tests</code></pre>
 <pre><code>class SourceAdapter(Protocol):
     name: str
     def fetch(self, since: datetime | None) -&gt; Iterable[RawRecord]: ...
@@ -437,18 +482,20 @@ latest = (obs_known.sort("available_at")
   <h3>9.2 Target: delay change, not arrival time</h3>
   <p><code>r = (A_target − S_target) − d_last</code>. The model predicts r; the ETA is <code>S_target + d_last + r̂</code>. Carry-forward is the special case r̂ = 0, so the model only has to learn how much delay is recovered or added. One row per (issue time, target stop). Horizon and target-stop features let one model handle every stop.</p>
 
-  <h3>9.3 Features (v1)</h3>
+  <h3>9.3 Features</h3>
   <div class="tbl"><table>
-    <thead><tr><th>Group</th><th>Features</th></tr></thead>
+    <thead><tr><th>Group</th><th>Features</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>Own train</td><td>d_last, Δd over last 2 stops, dwell overrun, evidence age, stops remaining, km remaining, scheduled slack to target, historical recovery quantiles for this segment</td></tr>
-      <tr><td>Calendar</td><td>weekday, hour of day IST, festival-special flag, day offset of target</td></tr>
-      <tr><td>Service</td><td>train category (Rajdhani, Shatabdi, Superfast, Mail/Express, Passenger), zone, route id</td></tr>
-      <tr><td>Corridor (graph)</td><td>headway to the train ahead, its delay trend, trains seen on the next segment in 30 min, same vs opposite direction counts, junction load</td></tr>
-      <tr><td>Weather</td><td>visibility and fog code at the nearest METAR site to each remaining segment, valid at the expected pass time, with the forecast's issue time recorded</td></tr>
-      <tr><td>Missingness</td><td>explicit flags for every group that lacks evidence</td></tr>
+      <tr><td>Own train</td><td>d_last, Δd over last 2 stops, dwell overrun, <b>evidence_age_min</b>, stops remaining, km remaining, scheduled slack to target, historical recovery quantiles for this segment</td><td><span class="pill ok">in champion</span></td></tr>
+      <tr><td>Calendar</td><td>weekday, hour of day IST, festival-special flag, day offset of target</td><td><span class="pill ok">in champion</span></td></tr>
+      <tr><td>Service</td><td>train category (Rajdhani, Shatabdi, Superfast, Mail/Express, Passenger), zone, route id</td><td><span class="pill ok">in champion</span></td></tr>
+      <tr><td>Corridor (graph)</td><td>9 <code>ctx_*</code> features: headway to the train ahead, its delay trend, trains on the next segment, same vs opposite direction, junction load</td><td><span class="pill warn">built, left out</span></td></tr>
+      <tr><td>Weather</td><td>visibility and fog code at the nearest METAR site to each remaining segment</td><td><span class="pill dim">not built</span></td></tr>
+      <tr><td>Missingness</td><td>explicit flags for every group that lacks evidence</td><td><span class="pill ok">in champion</span></td></tr>
     </tbody>
   </table></div>
+  <p><b>Why corridor features were left out:</b> adding them changed MAE from 8.830 to 8.819 (−0.13%). The best subset, trains with another train less than 20 min ahead, improved only 0.77% (<code>reports/ablation_v3.md</code>). They are still computed for explanations and the hold scenario. <b>Why the 2025 archive was left out:</b> adding it to training made MAE 5.3% worse, likely because its actual times are reconstructed (<code>reports/archive_ablation.md</code>).</p>
+  <p><b>Evidence age is trained in, not just shown.</b> The first model (v1) kept its accuracy as evidence aged, but its window shrank to 68% coverage at 30 minutes old. v2 trains on randomly aged evidence (up to 60 min) and calibrates per freshness level, which keeps coverage at 79–80% at every age (<code>reports/lag_stress_v2.md</code>).</p>
 
   <h3>9.4 Quantiles, stop order, calibration</h3>
   <ul class="tight">
@@ -461,16 +508,17 @@ latest = (obs_known.sort("available_at")
   <h3>9.5 Delay propagation (event graph)</h3>
   <p><code>T_j = max(B_j, max_i(T_i + m_ij))</code> over confirmed dependencies (same-train order, minimum running time, minimum dwell). Shared-section headway edges are added only where the corridor graph confirms a single line. It powers two things: the graph features above, and the "what if train X holds 15 min at BZA" scenario, which is always labelled hypothetical.</p>
 
-  <h3>9.6 Custom neural model (shadow)</h3>
-  <p>A GRU encodes this run's past stop events, a graph attention layer covers trains active on the corridor in the last 60 min, and one head predicts all K upcoming stops. The head outputs softplus increments and sums them, so stop times can't go backwards. It's trained with pinball loss on Kaggle's GPU, sees the same features and split as LightGBM, and its forecasts are logged to the ledger tagged <code>tier=shadow</code>.</p>
+  <h3>9.6 Custom neural model (shadow) <span class="pill warn">changed</span></h3>
+  <p>Planned: a GRU plus graph attention over nearby trains. Built: <b>seqnet</b> (<code>tle/models/seqnet/</code>). A GRU encodes this run's past stop events, and a causal Transformer runs over the upcoming target stops so each prediction can see the ones before it. The median is monotone by construction, so stop times can't go backwards. There is no graph layer, because the corridor ablation showed nearby-train data adds almost nothing.</p>
+  <p><code>seqnet_v2</code> (d=128, 4 heads, 3 layers) trained on all 954k run groups in 18 minutes on the local RTX 3060 laptop GPU, not on Kaggle. Test MAE 8.73 vs 8.83 for LightGBM (−1.1%, 95% day-bootstrap CI entirely below zero), coverage 79.5%. It runs as the daily challenger and is scored in the prospective report. It is not promoted: the gain is small, and LightGBM serves on a plain CPU and explains itself with SHAP.</p>
 </section>
 
 <section id="fresh">
   <h2><span class="n">10</span>Freshness ladder</h2>
-  <p>The ETA a rider sees depends on how old the latest evidence is. Thresholds below are starting values, tuned per horizon from the calibration block.</p>
+  <p>The ETA a rider sees depends on how old the latest evidence is. <span class="pill warn">changed</span> The built ladder (<code>tle/serve/contract.py</code>) withdraws the ETA after <b>60 min</b>, not 120, because the model is trained and calibrated only on evidence up to 60 min old. STALE still shows the model ETA with the widest window, not carry-forward.</p>
   <figure>
     <div class="fig">
-    <svg viewBox="0 0 900 190" role="img" aria-label="Four states in order: Fresh uses the model with a calibrated window; Aging after 15 minutes without evidence widens the window; Stale after 45 minutes falls back to carry-forward with a wide band; Dark after 120 minutes shows schedule only with ETA unavailable. Any credible new observation returns to Fresh.">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Four states in order: Fresh uses the model with a calibrated window; Aging after 15 minutes without evidence uses a wider window; Stale after 45 minutes uses the widest window and shows last seen; Dark after 60 minutes shows schedule only with ETA unavailable. Any credible new observation returns to Fresh.">
       <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
       <g font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="12" fill="currentColor">
         <rect x="20" y="30" width="190" height="72" rx="8" fill="none" stroke="var(--ok)" stroke-width="2"/>
@@ -482,12 +530,12 @@ latest = (obs_known.sort("available_at")
         <text x="335" y="56" text-anchor="middle" font-weight="700" fill="var(--warn)">AGING</text>
         <text x="335" y="74" text-anchor="middle" font-size="11">model q50</text><text x="335" y="90" text-anchor="middle" font-size="11">window widened by age</text>
         <text x="555" y="56" text-anchor="middle" font-weight="700" fill="var(--bad)">STALE</text>
-        <text x="555" y="74" text-anchor="middle" font-size="11">carry-forward</text><text x="555" y="90" text-anchor="middle" font-size="11">"last seen at X"</text>
+        <text x="555" y="74" text-anchor="middle" font-size="11">model q50, widest window</text><text x="555" y="90" text-anchor="middle" font-size="11">"last seen at X"</text>
         <text x="775" y="56" text-anchor="middle" font-weight="700" fill="var(--dim)">DARK</text>
         <text x="775" y="74" text-anchor="middle" font-size="11">schedule only</text><text x="775" y="90" text-anchor="middle" font-size="11">ETA unavailable</text>
         <g stroke="currentColor"><line x1="210" y1="66" x2="238" y2="66" marker-end="url(#ar2)"/><line x1="430" y1="66" x2="458" y2="66" marker-end="url(#ar2)"/><line x1="650" y1="66" x2="678" y2="66" marker-end="url(#ar2)"/></g>
         <g font-family="JetBrains Mono, monospace" font-size="10.5" text-anchor="middle" opacity=".8">
-          <text x="224" y="22">&gt;15m</text><text x="444" y="22">&gt;45m</text><text x="664" y="22">&gt;120m</text>
+          <text x="224" y="22">&gt;15m</text><text x="444" y="22">&gt;45m</text><text x="664" y="22">&gt;60m</text>
         </g>
         <polyline points="775,102 775,150 115,150 115,106" fill="none" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#ar2)"/>
         <text x="445" y="170" text-anchor="middle" font-size="11.5" fill="var(--ok)">credible new observation, from any state</text>
@@ -501,12 +549,14 @@ latest = (obs_known.sort("available_at")
     age = (now - state.evidence_at).total_seconds() / 60
     if age &lt;= AGING_MIN:  return Tier.FRESH
     if age &lt;= STALE_MIN:  return Tier.AGING
-    if age &lt;= DARK_MIN:   return Tier.STALE
+    if age &lt;= DARK_MIN:   return Tier.STALE      # FRESH 15 · AGING 45 · DARK after 60
     return Tier.DARK
 
-def overdue_policy(fc, now) -&gt; Forecast:
-    # YOU WRITE THIS (5–10 lines): what an ETA does once its time passes with no arrival.
+def overdue_policy(fc, now) -&gt; StopForecast:     # tle/serve/policy.py, default 2026-11-27
+    # HOLD + WIDEN: keep the ETA, mark it overdue ("awaiting confirmation"),
+    # and stretch the window's upper edge to now + 10 min so it never sits in the past.
     ...</code></pre>
+  <p>Measured on the holdout, the window held 79.0% (FRESH), 79.3% (AGING) and 78.8% (STALE). For a single train the window widens only 1–3 min as evidence ages, because the time left to the target shrinks at the same rate. So the visible behaviour is "hold the width, then withdraw the ETA at DARK".</p>
 </section>
 
 <section id="rider">
@@ -516,40 +566,49 @@ def overdue_policy(fc, now) -&gt; Forecast:
 <pre><code>def assess(inb: Forecast, out: Forecast, walk_min: float) -&gt; Connection:
     worst = out.q10 - inb.q90 - walk_min
     best  = out.q90 - inb.q10 - walk_min
-    label = classify(worst, best)     # YOU WRITE: thresholds for comfortable / tight / at risk
+    label = classify_connection(worst, best, paired)   # tle/rider/policy.py
     backups = schedule.next_departures(out.station, after=inb.q90 + walk_min, to=out.dest, n=2)
     return Connection(worst, best, label, backups, basis="margins" | "paired_history")</code></pre>
+  <p><span class="pill ok">built</span> Default policy written 27 Nov: best case below 0 is <b>missed</b>; worst-case slack of 10+ min is <b>comfortable</b>; worst of 0–10 min is <b>tight</b>; otherwise <b>at risk</b>. Past outcomes (from <code>data/lake/ref/paired</code>) move the label by at most one step, and only with 10+ past days: 90%+ success lifts "at risk" to "tight", and below 60% lowers "comfortable" or "tight" one step. History never changes "missed" and never awards "comfortable" by itself. Real example: 17215 into 12704 at BZA on 20 Nov is labelled <b>tight</b> (made in 23 of 25 past days); the rider actually made it with 15 min spare.</p>
 
   <h3>Alert engine</h3>
-  <p>The alert engine listens for <code>forecast.revised</code> events. It sends a message only when the change is meaningful and persists across two issues (hysteresis), and never more than one per subscription per 10 minutes. Subscriptions expire when the run ends. "Leave by" advice uses the early bound of the departure estimate, and it is never shown while the forecast is STALE or DARK.</p>
-<pre><code>IDLE ──Δeta ≥ threshold──▶ PENDING ──confirmed next issue──▶ SEND ──▶ COOLDOWN(10m) ──▶ IDLE
-                              └─────── reverted ──────────▶ IDLE</code></pre>
+  <p>The alert engine listens for <code>forecast.revised</code> events. <span class="pill warn">changed</span> Built rule (<code>alert_should_fire</code>): the ETA must move by at least the rider's threshold, and never less than <b>5 min</b>, and <b>2 forecasts in a row</b> must agree before a message goes out. Subscriptions expire when the run ends and are stored in <code>data/rider.db</code>. Telegram sends happen only when <code>TELEGRAM_BOT_TOKEN</code> is set and <code>TLE_TELEGRAM_SEND=1</code>; otherwise alerts appear in the app only.</p>
+<pre><code>IDLE ──|Δeta| ≥ max(threshold, 5 min)──▶ PENDING ──2nd agreeing forecast──▶ SEND ──▶ IDLE
+                                            └──────── reverted ────────────▶ IDLE</code></pre>
 
   <h3>Agent</h3>
-  <p>Claude with exactly these tools: <code>find_run(train_no, date)</code>, <code>get_eta(run_id, station)</code>, <code>assess_connection(...)</code>, <code>station_board(code)</code>, <code>subscribe_alert(...)</code>. The system prompt requires it to repeat each tool's timestamp, freshness and window. A platform number appears only if a tool returned one with its source.</p>
+  <p>Claude with exactly these tools: <code>find_run(train_no, date)</code>, <code>get_eta(run_id, station)</code>, <code>assess_connection(...)</code>, <code>station_board(code)</code>, <code>subscribe_alert(...)</code>. The system prompt requires it to repeat each tool's timestamp, freshness and window. A platform number appears only if a tool returned one with its source. <span class="pill ok">built</span> <code>POST /api/v1/chat</code>, default model <code>claude-sonnet-5-5</code> (override with <code>TLE_CHAT_MODEL</code>). It returns 503 until <code>ANTHROPIC_API_KEY</code> is set.</p>
 
   <h3>Crowd reports and handoff</h3>
-  <p>Reports are rate-limited per hashed reporter and checked for plausibility against the run's route and state. A report becomes a feature (<code>crowd_stopped_near</code>) only after two independent reporters agree or an official observation corroborates it. Cab and food handoff sends a prefilled deep link and a signed webhook to a simulated partner, labelled as a simulation in the UI.</p>
+  <p>Reports are rate-limited per hashed reporter and checked for plausibility against the run's route and state. A report becomes a feature (<code>crowd_stopped_near</code>) only after two independent reporters agree or an official observation corroborates it. Cab and food handoff sends a prefilled deep link and a signed webhook to a simulated partner (<code>/api/v1/handoff/mock-partner</code>), labelled as a simulation in the UI. <span class="pill ok">built</span> Crowd reports are stored in <code>data/rider.db</code>; the map overlay polls for them rather than receiving them by SSE.</p>
 </section>
 
 <section id="api">
   <h2><span class="n">12</span>API contract</h2>
+  <p><span class="pill warn">changed</span> Every route lives under <code>/api/v1</code>. Reads accept <code>?at=</code> (an ISO instant) or <code>?session=</code> (a replay clock) to set "now". Full shapes are in <code>docs/api-schemas.json</code>.</p>
   <div class="tbl"><table>
     <thead><tr><th>Method</th><th>Path</th><th>Returns</th></tr></thead>
     <tbody>
-      <tr><td>GET</td><td><code>/v1/runs/{train_no}/{origin_date}</code></td><td>Run status, freshness, every stop with schedule, actual-so-far and latest forecast</td></tr>
-      <tr><td>GET</td><td><code>/v1/runs/{run_id}/stops/{seq}/history</code></td><td>Every forecast issued for that stop (powers the "how the ETA moved" chart)</td></tr>
-      <tr><td>GET</td><td><code>/v1/stations/{code}/board?window=120</code></td><td>Arrivals and departures with ETAs</td></tr>
-      <tr><td>POST</td><td><code>/v1/connections/assess</code></td><td>Margins, label, basis, backups</td></tr>
-      <tr><td>GET</td><td><code>/v1/stream/runs/{run_id}</code></td><td>SSE: <code>observation.received</code>, <code>forecast.revised</code>, <code>freshness.changed</code>, <code>run.status</code></td></tr>
-      <tr><td>GET</td><td><code>/v1/forecasts/{fc_id}/explain</code></td><td>Evidence changes since the previous forecast, plus SHAP contributions</td></tr>
-      <tr><td>POST</td><td><code>/v1/replay/sessions</code></td><td>Starts a replay clock (run, start, speed); SSE then follows it</td></tr>
-      <tr><td>GET</td><td><code>/v1/scoreboard?corridor=&amp;horizon=</code></td><td>MAE, P90 error, bias and coverage vs baselines, with counts and date range</td></tr>
-      <tr><td>POST / DELETE</td><td><code>/v1/alerts/subscriptions</code></td><td>Opt-in subscription with expiry</td></tr>
-      <tr><td>POST</td><td><code>/v1/reports</code></td><td>Crowd report; returns accepted / quarantined</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/runs/find?train_no=&amp;date=</code></td><td>Finds a run by train number and date</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/runs</code>, <code>/runs/{run_id}</code></td><td>Run status, freshness, every stop with schedule, actual-so-far and latest forecast</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/runs/{run_id}/stops/{seq}/history</code></td><td>Every forecast issued for that stop (the "how the ETA moved" chart)</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/corridor</code>, <code>/corridor/runs</code>, <code>/track</code></td><td>Corridor layout, runs on it, positions for the map</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/stations</code>, <code>/stations/{code}/board?window=120</code></td><td>Stations; arrivals and departures with ETAs</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/geo/*</code></td><td>Station coordinates (datameet, CC0) for the map</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/stream?session=&amp;stations=</code></td><td>SSE: <code>observation.received</code>, <code>forecast.revised</code>, <code>freshness.changed</code>, <code>run.status</code>, <code>alert</code>. Resumes with <code>Last-Event-ID</code></td></tr>
+      <tr><td>GET</td><td><code>/api/v1/forecasts/{fc_id}/explain</code></td><td>Evidence changes since the previous forecast, plus SHAP contributions</td></tr>
+      <tr><td>GET / POST</td><td><code>/api/v1/replay/info</code>, <code>/replay/sessions</code>, <code>/replay/sessions/{sid}</code></td><td>Replay window; start or read a replay clock</td></tr>
+      <tr><td>POST</td><td><code>/api/v1/scenarios/hold</code></td><td>"What if train X holds N min at a station", labelled hypothetical</td></tr>
+      <tr><td>GET</td><td><code>/api/v1/scoreboard</code></td><td>MAE, P90 error, bias and coverage vs baselines, with counts and date range</td></tr>
+      <tr><td>GET / POST</td><td><code>/api/v1/connections/candidates</code>, <code>/connections/assess</code></td><td>Possible transfers at a hub; margins, label, basis, backups</td></tr>
+      <tr><td>GET / POST / DELETE</td><td><code>/api/v1/alerts</code>, <code>/alerts/subscriptions[/{id}]</code>, <code>/alerts/unsubscribe/{token}</code></td><td>Alerts and opt-in subscriptions with expiry</td></tr>
+      <tr><td>POST</td><td><code>/api/v1/chat</code></td><td>Agent answer with tool results (503 without a key)</td></tr>
+      <tr><td>GET / POST</td><td><code>/api/v1/crowd/reports</code></td><td>Crowd reports; accepted or quarantined</td></tr>
+      <tr><td>POST</td><td><code>/api/v1/handoff</code>, <code>/handoff/mock-partner</code></td><td>Cab/food handoff and the simulated partner</td></tr>
+      <tr><td>GET</td><td><code>/healthz</code>, <code>/readyz</code>, <code>/metrics</code></td><td>Health, readiness and Prometheus metrics</td></tr>
     </tbody>
   </table></div>
-<pre><code>// GET /v1/runs/12728/2026-11-24  → stops[i]   (illustrative values)
+<pre><code>// GET /api/v1/runs/12728:2026-11-24 → stops[i]   (illustrative values)
 {
   "seq": 14, "station": "BZA", "sched_arr": "2026-11-24T16:40:00+05:30",
   "forecast": {
@@ -567,29 +626,32 @@ def overdue_policy(fc, now) -&gt; Forecast:
 <section id="ml">
   <h2><span class="n">13</span>ML lifecycle</h2>
   <ul class="tight">
-    <li><b>Split:</b> by origin service date, whole runs kept together. Train, then a gap day, then calibrate, then a gap day, then test. Historical priors are built only from data before each cutoff.</li>
-    <li><b>Data:</b> pjay-in daily is the main train and test source (reported times only). The 2025 archive adds seasonality and winter fog, but is never the only test set. IIT KGP supplies graph structure and a 2024 out-of-period test.</li>
-    <li><b>Registry:</b> each model version stores <code>card.json</code> (data versions, feature list, split dates, metrics by horizon, coverage).</li>
-    <li><b>Champion and shadow:</b> promotion needs a paired win on the ledger over 7+ days at the 15–60 min horizons, and coverage inside 75–85%.</li>
-    <li><b>Retraining:</b> nightly retrain and recalibrate on GitHub Actions (LightGBM runs on CPU in minutes). The GNN retrains weekly on Kaggle.</li>
-    <li><b>Drift monitors:</b> rolling 3-day coverage per stratum, MAE vs carry-forward, feature null rates, source lag. Any breach sends a Telegram message to the team.</li>
+    <li><b>Split:</b> by origin service date, whole runs kept together. Train, then a gap day, then calibrate, then a gap day, then test. Historical priors are built only from data before each cutoff. The current champion used train 8 Oct–8 Nov, calibrate 10–16 Nov, holdout 18–24 Nov. Training samples 20% of runs.</li>
+    <li><b>Data</b> <span class="pill warn">changed</span>: the champion trains on the pjay-in daily feed only, reported times only. The 2025 archive was tested and made results worse. The IIT KGP archive has an adapter but isn't used yet; the network graph is built from consecutive scheduled stops in the lake.</li>
+    <li><b>Registry:</b> each model version stores <code>card.json</code>, <code>meta.json</code> and <code>calib.json</code>. <code>models/CHAMPION.json</code> points to the serving model and keeps the promotion evidence and history (<code>lgbm_q_v2</code>, replaced 27 Nov by <code>lgbm_q_r20261127</code>).</li>
+    <li><b>Promotion gate</b> <span class="pill warn">changed</span>: <code>jobs/retrain.py</code> retrains on a rolling window and promotes only if, on the holdout week, the paired MAE difference has a 95% day-bootstrap CI entirely below zero at 15–30 and 30–60 min, and coverage is 75–85% in every freshness level. The design's "7+ days on the ledger" rule waits until a live feed exists.</li>
+    <li><b>Prospective check:</b> <code>jobs/daily.py</code> scores the champion, the seqnet challenger and both baselines on each new day the models never saw (<code>reports/prospective/</code>).</li>
+    <li><b>Retraining:</b> LightGBM retrains on CPU in about 12 minutes (scheduled weekly by <code>retrain.yml</code>). seqnet trains on the local RTX 3060.</li>
+    <li><b>Drift monitors</b> (<code>tle/ops/drift.py</code>): coverage per stratum, MAE vs carry-forward, feature null rates, source lag. Breaches go to Telegram once a token is set.</li>
   </ul>
 </section>
 
 <section id="deploy">
   <h2><span class="n">14</span>Deployment</h2>
+  <p><span class="pill warn">changed</span> Every file below exists, but nothing is switched on yet. The repository has no GitHub remote and there is no private HF dataset. Until <code>HF_LAKE_REPO</code> and <code>HF_TOKEN</code> are set, the workflows finish with a notice and do nothing.</p>
   <div class="tbl"><table>
-    <thead><tr><th>Piece</th><th>v0: no card, ₹0</th><th>v1: live feed approved</th></tr></thead>
+    <thead><tr><th>Piece</th><th>v0: no card, ₹0</th><th>In the repo</th><th>v1: live feed approved</th></tr></thead>
     <tbody>
-      <tr><td>Daily sync + feature build</td><td>GitHub Actions cron 06:00 IST</td><td>Same</td></tr>
-      <tr><td>Live collector</td><td>Not needed</td><td>Oracle Free or Azure Students VM, systemd timer</td></tr>
-      <tr><td>Lake</td><td>Private HF dataset repo (Parquet)</td><td>HF or Cloudflare R2</td></tr>
-      <tr><td>Training</td><td>GitHub Actions (LightGBM), Kaggle (GNN)</td><td>Same, or Modal</td></tr>
-      <tr><td>API</td><td>HF Space (Docker, FastAPI) serving replay</td><td>Same VM as collector; SQLite moves to Postgres</td></tr>
-      <tr><td>Web</td><td>Vercel or HF Space static</td><td>Same</td></tr>
-      <tr><td>Alerts</td><td>Telegram bot inside the API process</td><td>Same</td></tr>
+      <tr><td>Daily sync, prospective score</td><td>GitHub Actions, 06:00 IST daily</td><td><code>.github/workflows/daily.yml</code>, <code>jobs/daily.py</code></td><td>Same</td></tr>
+      <tr><td>Retrain + promotion gate</td><td>GitHub Actions, Sundays 08:00 IST</td><td><code>.github/workflows/retrain.yml</code>, <code>jobs/retrain.py</code></td><td>Same</td></tr>
+      <tr><td>Tests</td><td>GitHub Actions on push</td><td><code>.github/workflows/ci.yml</code></td><td>Same</td></tr>
+      <tr><td>Lake</td><td>Private HF dataset repo</td><td><code>deploy/hf_sync.py</code></td><td>HF or Cloudflare R2</td></tr>
+      <tr><td>API + web</td><td>HF Space (Docker) serving replay</td><td><code>Dockerfile</code>, <code>deploy/hf-space/</code>, <code>deploy/start.sh</code></td><td>VM with <code>deploy/systemd/</code> units</td></tr>
+      <tr><td>Live collector</td><td>Not needed</td><td>Not built</td><td>Oracle Free or Azure Students VM, systemd timer</td></tr>
+      <tr><td>Alerts</td><td>Telegram bot inside the API process</td><td><code>tle/rider/channels.py</code></td><td>Same</td></tr>
     </tbody>
   </table></div>
+  <p>The Docker image hasn't been built locally yet: Docker Desktop's engine fails under WSL and needs an upgrade.</p>
 </section>
 
 <section id="reliab">
@@ -640,8 +702,16 @@ def overdue_policy(fc, now) -&gt; Forecast:
     <li>When paired transfer outcomes accumulate, replace margin labels with a calibrated transfer probability and a reliability chart.</li>
     <li>Real platform and junction metadata from CRIS would replace the inferred single-line edges in the event graph.</li>
   </ul>
+  <h3>Still open (as of 28 Nov)</h3>
+  <ul class="tight">
+    <li>Live feed: RailRadar or CRIS access, then a collector and the "7+ days on the ledger" promotion rule.</li>
+    <li>Weather features, tested on a winter month from the 2025 archive.</li>
+    <li>Switching deployment on: GitHub remote, private HF dataset, secrets, Docker Desktop upgrade.</li>
+    <li>Keys: <code>ANTHROPIC_API_KEY</code> for chat, <code>TELEGRAM_BOT_TOKEN</code> + <code>TLE_TELEGRAM_SEND=1</code> for alerts.</li>
+    <li>Serving ignores exception kinds other than cancelled and diverted; crowd reports aren't pushed over SSE; <code>/chat</code> isn't rate-limited.</li>
+  </ul>
   <div class="callout">
-    <p><b>Your three code contributions</b>: <code>overdue_policy()</code> in §10, <code>classify()</code> thresholds in §11, and the alert threshold in the alert state machine. Each is 5–10 lines, and each is a judgement about rider behaviour, not plumbing.</p>
+    <p><b>Your three judgement calls now have defaults</b>: <code>overdue_policy()</code> (§10), <code>classify_connection()</code> and <code>alert_should_fire()</code> (§11). The integrator wrote them on 27 Nov so the demo could run. Each is 5–10 lines in <code>tle/serve/policy.py</code> and <code>tle/rider/policy.py</code>; change the numbers if your view of rider behaviour differs.</p>
   </div>
 </section>
 </main>

@@ -240,5 +240,11 @@ assistant, alerts, etc. User wants **as much Indian data as possible**; preproce
   (PROMOTE), update docs/DEMO.md + jobs/demo_check.py to new champion numbers (connection label
   17215→12704 is now "tight" under the new policy), browser check, commit.
 
+## Design doc sync (2026-11-28)
+- `docs/system-design.html` updated to v2 "as built" (status section §00, built/changed/not-built
+  pills, real holdout numbers, actual module tree, storage, /api/v1 routes, ladder DARK>60,
+  seqnet instead of GNN, ablation outcomes, policy defaults, deployment status, open items).
+  Republished to https://claude.ai/artifact/RBwVNy4FDnUqqMts8dBnca. NOT committed to git.
+
 ## Next concrete step
-After approval: `uv run scripts/download_sources.py --tier core` (then `--tier large`).
+User decisions listed under Phase 6/7 (GitHub + HF repo, keys, Docker upgrade, weather).
