@@ -1,0 +1,32 @@
+# Rail ETA API (card C26). Install: see deploy/README.md, path (b).
+#   sudo cp deploy/systemd/tle-*.{service,timer} /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tle-api.service tle-daily.timer
+[Unit]
+Description=Rail ETA API (FastAPI + web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=raileta
+Group=raileta
+WorkingDirectory=/opt/rail-eta
+EnvironmentFile=/etc/rail-eta/env
+# Binds to localhost; put Caddy/nginx in front for TLS. Change to 0.0.0.0 only behind a firewall.
+ExecStart=/opt/rail-eta/.venv/bin/python -m tle.api --host 127.0.0.1 --port 8000
+# Lake engine warm-up can take minutes on a large lake.
+TimeoutStartSec=600
+# SIGTERM -> uvicorn shutdown -> forecast ledger flushed to the lake.
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/rail-eta/data /opt/rail-eta/reports /opt/rail-eta/models
+MemoryMax=6G
+
+[Install]
+WantedBy=multi-user.target

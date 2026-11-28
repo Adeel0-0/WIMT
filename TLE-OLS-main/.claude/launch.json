@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tle-api-fake",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "-m", "tle.api", "--host", "127.0.0.1", "--port", "8000", "--engine", "fake"],
+      "port": 8000
+    },
+    {
+      "name": "tle-api-lake",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "-m", "tle.api", "--host", "127.0.0.1", "--port", "8000", "--engine", "lake"],
+      "port": 8000
+    }
+  ]
+}

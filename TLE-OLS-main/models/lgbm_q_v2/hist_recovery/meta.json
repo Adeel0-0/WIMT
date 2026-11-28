@@ -1,0 +1,20 @@
+{
+  "version": "historical_recovery/1",
+  "min_n": 20,
+  "train_rows": 4508697,
+  "levels": [
+    [
+      "train_no",
+      "issue_station",
+      "target_station"
+    ],
+    [
+      "target_station",
+      "horizon_bucket"
+    ],
+    [
+      "horizon_bucket"
+    ],
+    []
+  ]
+}

@@ -1,0 +1,167 @@
+{
+ "drift": {
+  "status": "OK",
+  "reasons": [
+   "all monitors within thresholds"
+  ],
+  "checks": {
+   "coverage": {
+    "AGING": {
+     "coverage": 0.7943834339668517,
+     "n": 49354,
+     "level": "OK"
+    },
+    "FRESH": {
+     "coverage": 0.7897851713475909,
+     "n": 124192,
+     "level": "OK"
+    },
+    "STALE": {
+     "coverage": 0.7993266802933751,
+     "n": 24951,
+     "level": "OK"
+    }
+   },
+   "mae_vs_cf": {
+    "mae_champion": 8.806568691550554,
+    "mae_cf": 13.918104555736358,
+    "improvement": 0.36725804463647893,
+    "level": "OK"
+   },
+   "null_rates": {
+    "moved": {},
+    "n_features": 19,
+    "level": "OK"
+   },
+   "source_lag": {
+    "hours": 18.52,
+    "level": "OK"
+   }
+  }
+ },
+ "metrics": {
+  "day": "2026-11-24",
+  "coverage": {
+   "FRESH": {
+    "coverage": 0.7897851713475909,
+    "n": 124192
+   },
+   "STALE": {
+    "coverage": 0.7993266802933751,
+    "n": 24951
+   },
+   "AGING": {
+    "coverage": 0.7943834339668517,
+    "n": 49354
+   }
+  },
+  "mae_champion": 8.806568691550554,
+  "mae_cf": 13.918104555736358,
+  "null_rates": {
+   "d_last": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "evidence_age_min": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "d_prev": {
+    "train": 0.054878983281679936,
+    "now": 0.05398948326656347
+   },
+   "d_trend": {
+    "train": 0.054878983281679936,
+    "now": 0.05398948326656347
+   },
+   "dwell_over_min": {
+    "train": 0.5300819798009777,
+    "now": 0.5295202172485183
+   },
+   "horizon_min": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "sched_gap_min": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "stops_ahead": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "stops_total": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "progress": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "n_reported_so_far": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "hour_ist": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "weekday": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "target_day_offset": {
+    "train": 0.0,
+    "now": 0.0
+   },
+   "hist_target_delay_med": {
+    "train": 0.18039211195597457,
+    "now": 0.1771789189043853
+   },
+   "hist_issue_delay_med": {
+    "train": 0.054988475830774715,
+    "now": 0.05885990620210719
+   },
+   "hist_delta_med": {
+    "train": 0.21904800150214992,
+    "now": 0.2164419025377669
+   },
+   "hist_station_delay_med": {
+    "train": 0.14462459820705167,
+    "now": 0.13563052387774777
+   },
+   "hist_n": {
+    "train": 0.0,
+    "now": 0.0
+   }
+  },
+  "source_lag_h": 18.52,
+  "newest_published_at": "2026-11-26T19:00:03+00:00"
+ },
+ "sync": {
+  "ingested": [],
+  "affected_dates": [],
+  "last_file_date": "2026-11-26",
+  "quarantine_rate": null
+ },
+ "prospective": {
+  "champion": "lgbm_q_v2",
+  "dates": [],
+  "scored": [],
+  "reports": null
+ },
+ "errors": {},
+ "timings": {
+  "sync": 3.1,
+  "audit": 0.0,
+  "prospective": 0.0,
+  "drift": 0.1
+ },
+ "dry_run": false,
+ "text": "Rail ETA daily: OK\nsync: 0 new file(s), last file 2026-11-26\nprospective: scored none (champion lgbm_q_v2)\nday 2026-11-24: MAE 8.81 vs carry-forward 13.92 (-37%)\ncoverage: AGING 79%, FRESH 79%, STALE 80%\n- all monitors within thresholds",
+ "telegram": {
+  "sent": false,
+  "reason": "telegram not configured (TELEGRAM_BOT_TOKEN + TLE_TELEGRAM_SEND=1)"
+ },
+ "written_at": "2026-11-27T13:31:30+00:00"
+}

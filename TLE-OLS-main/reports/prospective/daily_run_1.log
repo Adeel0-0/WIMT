@@ -1,0 +1,23 @@
+13:29:01 == sync
+13:29:03 [sync] listed 46 files; new=1 changed=0 bootstrapped=45 last_file_date=2026-11-26
+13:29:16 [sync] ingested 1 file(s): rows={'schedule_rev': 158857, 'observation': 205016, 'actual': 158857, 'exception': 411} quarantined=176
+13:29:16    sync done in 15.8s
+13:29:16 == audit
+13:29:17    audit done in 0.9s
+13:29:17 == prospective
+13:29:17 [prospective] champion=lgbm_q_v2 used_through=2026-11-23 last_file=2026-11-26 -> dates to score: ['2026-11-24']
+13:29:27 [prospective] 2026-11-24: 260,347 examples, 198,497 scored rows, models=['lgbm_q_v2', 'seqnet_v1', 'carry_forward', 'hist_recovery'] in 6s
+13:29:28    prospective done in 10.4s
+13:29:28 == drift
+13:29:28    drift done in 0.2s
+13:29:28 == notify
+13:29:28 [notify] Rail ETA daily: OK
+[notify] sync: 1 new file(s), last file 2026-11-26
+[notify] prospective: scored ['2026-11-24'] (champion lgbm_q_v2)
+[notify] day 2026-11-24: MAE 8.81 vs carry-forward 13.92 (-37%)
+[notify] coverage: AGING 79%, FRESH 79%, STALE 80%
+[notify] - all monitors within thresholds
+13:29:28 [notify] telegram sent=False (telegram not configured (TELEGRAM_BOT_TOKEN + TLE_TELEGRAM_SEND=1))
+13:29:28    notify done in 0.1s
+13:29:28 daily status OK in 27s; timings {'sync': 15.8, 'audit': 0.9, 'prospective': 10.4, 'drift': 0.2, 'notify': 0.1}
+EXIT=0
