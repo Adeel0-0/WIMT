@@ -79,10 +79,8 @@ class SessionManager:
                 lru = min(self._sessions.values(), key=lambda s: s.last_used)
                 log.info("replay session limit reached; evicting %s", lru.id)
                 del self._sessions[lru.id]
-            sess = Session(id=secrets.token_urlsafe(9), clock=ReplayClock(start, speed),
+            sess = Session(id=secrets.token_urlsafe(9), clock=ReplayClock(start, speed, paused=paused),
                            last_used=self._mono())
-            if paused:
-                sess.clock.pause()
             self._sessions[sess.id] = sess
             return sess
 

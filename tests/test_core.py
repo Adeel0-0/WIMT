@@ -51,6 +51,21 @@ def test_replay_clock_speed_seek_pause():
     assert clk.now() == datetime(2026, 11, 24, 15, tzinfo=UTC)
 
 
+def test_replay_clock_created_paused_is_exactly_start():
+    # A timer that moves on every read: pausing after construction would freeze at start + ε×speed.
+    t = [0.0]
+
+    def tick():
+        t[0] += 0.001
+        return t[0]
+
+    start = datetime(2026, 11, 20, 6, 50, tzinfo=UTC)
+    clk = ReplayClock(start, speed=60, paused=True, _monotonic=tick)
+    assert clk.paused and clk.now() == start and clk.now() == start
+    clk.resume()
+    assert clk.now() > start
+
+
 def test_replay_clock_rejects_naive_start():
     with pytest.raises(ValueError):
         ReplayClock(datetime(2026, 11, 24, 10))
