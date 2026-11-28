@@ -1,0 +1,120 @@
+{
+  "success": true,
+  "data": {
+    "station": {
+      "code": "INDB",
+      "name": "Indore Jn",
+      "city": "Indore",
+      "elevation_m": 550,
+      "lat": 22.717285,
+      "lng": 75.867913
+    },
+    "window": {
+      "from": "11:34",
+      "to": "17:34",
+      "hoursBack": 2,
+      "hoursAhead": 4
+    },
+    "count": 3,
+    "trains": [
+      {
+        "train": {
+          "number": "12920",
+          "name": "Malwa SF Express",
+          "type": "Superfast Express",
+          "source": "SVDK",
+          "destination": "DADN",
+          "runDays": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ]
+        },
+        "stop": {
+          "sequence": 234,
+          "arrival": "13:35",
+          "departure": "13:45",
+          "day": 2,
+          "distance": 1618.4,
+          "isHalt": true,
+          "platform": "4"
+        },
+        "live": {
+          "type": "at-station",
+          "startDate": "2026-11-01",
+          "expectedArrivalTime": "2026-11-02T13:35:00+05:30",
+          "expectedDepartureTime": "2026-11-02T13:45:00+05:30",
+          "delayMinutes": 0
+        }
+      },
+      {
+        "train": {
+          "number": "19313",
+          "name": "Indore - Patna Express",
+          "type": "Mail/Express",
+          "source": "INDB",
+          "destination": "PNBE",
+          "runDays": [
+            "mon",
+            "wed"
+          ]
+        },
+        "stop": {
+          "sequence": 1,
+          "arrival": null,
+          "departure": "13:55",
+          "day": 1,
+          "distance": 0,
+          "isHalt": true,
+          "platform": "3"
+        },
+        "live": {
+          "type": "not-started",
+          "startDate": "2026-11-02",
+          "expectedDepartureTime": "2026-11-02T13:55:00+05:30",
+          "delayMinutes": 0
+        }
+      },
+      {
+        "train": {
+          "number": "11703",
+          "name": "Dr. Ambedkar Nagar Express",
+          "type": "Mail/Express",
+          "source": "REWA",
+          "destination": "DADN",
+          "runDays": [
+            "tue",
+            "thu",
+            "sun"
+          ]
+        },
+        "stop": {
+          "sequence": 104,
+          "arrival": "14:15",
+          "departure": "14:25",
+          "day": 2,
+          "distance": 809.7,
+          "isHalt": true,
+          "platform": "1"
+        },
+        "live": {
+          "type": "upcoming",
+          "startDate": "2026-11-01",
+          "expectedArrivalTime": "2026-11-02T14:15:00+05:30",
+          "expectedDepartureTime": "2026-11-02T14:25:00+05:30",
+          "delayMinutes": 0
+        }
+      }
+    ]
+  },
+  "meta": {
+    "traceId": "550e8400-e29b-41d4-a716-446655440000",
+    "timestamp": "2026-11-02T13:34:39+05:30",
+    "executionTime": 11,
+    "source": "hybrid"
+  }
+}

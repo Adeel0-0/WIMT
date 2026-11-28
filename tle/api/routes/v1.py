@@ -161,18 +161,28 @@ def _num(v: str):
     return int(f) if f.is_integer() and "." not in v else f
 
 
+SCOREBOARD_FILES = ("scoreboard_current.json", "scoreboard_v2.json")   # current champion first
+
+
 @router.get("/scoreboard")
 def scoreboard(request: Request):
     reports: Path = request.app.state.reports_dir
-    sb, lag = reports / "scoreboard_v2.json", reports / "lag_stress_v2.csv"
-    if not sb.exists():
-        raise HTTPException(404, f"{sb.name} not found")
+    sb = next((reports / n for n in SCOREBOARD_FILES if (reports / n).exists()), None)
+    if sb is None:
+        raise HTTPException(404, f"{' / '.join(SCOREBOARD_FILES)} not found")
+    lag = reports / "lag_stress_v2.csv"
     out = json.loads(sb.read_text(encoding="utf-8"))
+    out["source_file"] = sb.name
     rows = []
     if lag.exists():
         with lag.open(newline="", encoding="utf-8") as f:
             rows = [{k: _num(v) for k, v in r.items()} for r in csv.DictReader(f)]
     out["lag_stress"] = rows
+    live = reports / "live" / "summary.json"          # C38 live scoring (null until a live day)
+    try:
+        out["live"] = json.loads(live.read_text(encoding="utf-8")) if live.exists() else None
+    except (OSError, ValueError):
+        out["live"] = None
     return out
 
 

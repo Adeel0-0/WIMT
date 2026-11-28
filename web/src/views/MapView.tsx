@@ -17,6 +17,7 @@ import { ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
 import { RunPanel } from "../components/RunPanel";
 import { StationBoard } from "../components/StationBoard";
 import type { Detail } from "./CorridorView";
+import { useMode } from "../mode";
 
 const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_URL: string = (import.meta.env.VITE_TILE_URL as string | undefined) || OSM_URL;
@@ -385,6 +386,7 @@ function SvgMap({ stations, track, runs, box, junctions, detail, serviceDate, on
 }
 
 function MapLegend() {
+  const { live } = useMode();
   return (
     <div className="legend geo-legend">
       <div className="legend-group" aria-label="Colour shows delay">
@@ -416,7 +418,7 @@ function MapLegend() {
         <ul className="tier-legend">
           <li>
             <span className="tilde" aria-hidden="true">~</span>
-            <span>positions estimated between reports, not GPS</span>
+            <span>{live ? "positions estimated between reports" : "positions estimated between reports, not GPS"}</span>
           </li>
           <li>
             <span className="geo-legend-line" aria-hidden="true" />

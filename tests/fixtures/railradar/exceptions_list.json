@@ -1,0 +1,6 @@
+{
+  "_provenance": "INVENTED (C34): /v1/trains/exceptions response shape is not in the public docs sample; used only for client tests.",
+  "success": true,
+  "data": {"exceptions": [{"trainNumber": "12805", "startDate": "2026-11-25", "type": "cancelled"}]},
+  "meta": {"timestamp": "2026-11-25T04:00:00+05:30"}
+}

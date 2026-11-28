@@ -14,6 +14,12 @@
       "port": 8000
     },
     {
+      "name": "tle-api-live",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--no-sync", "python", "-m", "tle.api", "--host", "127.0.0.1", "--port", "8000", "--engine", "live"],
+      "port": 8000
+    },
+    {
       "name": "wimt-web-mock",
       "runtimeExecutable": "npm.cmd",
       "runtimeArgs": ["--prefix", "web", "run", "dev:mock", "--", "--port", "5217", "--strictPort"],

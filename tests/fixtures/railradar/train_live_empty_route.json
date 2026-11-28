@@ -1,0 +1,7 @@
+{
+  "_provenance": "INVENTED (C34): minimal body with an empty route, null currentLocation and null exceptions.",
+  "success": true,
+  "data": {"trainNumber": "7001", "startDate": "2026-11-24", "lastUpdatedAt": "2026-11-24T10:00:00+05:30",
+           "route": [], "currentLocation": null, "exceptions": null},
+  "meta": {}
+}

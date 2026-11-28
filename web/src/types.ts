@@ -173,6 +173,46 @@ export interface Scoreboard {
   meta: Record<string, unknown>;
   tables: Record<string, ScoreTable>;
   lag_stress: Record<string, Cell>[];
+  /** Report file the server read (reports/scoreboard_current.json), when it says. */
+  source_file?: string | null;
+  /** Live days graded next morning against NTES (C38); null until any exist. */
+  live?: LiveScore | null;
+}
+
+export interface LivePooled {
+  n: number;
+  mae_model: number | null;
+  mae_cf: number | null;
+  /** Model vs carry-forward MAE, percent; negative = model better. */
+  vs_cf_pct: number | null;
+  bias_model?: number | null;
+  within5_model?: number | null;
+  within5_cf?: number | null;
+  /** Share of actual arrivals inside the 80% window (0..1). */
+  coverage: number | null;
+  n_window?: number | null;
+}
+
+export interface LiveScoreDay {
+  service_date: string;
+  status: string;
+  n: number;
+  mae_model: number | null;
+  mae_cf: number | null;
+  vs_cf_pct: number | null;
+  coverage: number | null;
+}
+
+export interface LiveScore {
+  days_scored: number;
+  first_day: string | null;
+  last_day: string | null;
+  pooled: LivePooled | null;
+  pooled_by_tier?: Record<string, Cell>[];
+  pooled_by_horizon?: Record<string, Cell>[];
+  days: LiveScoreDay[];
+  note?: string | null;
+  live_rule?: string | null;
 }
 
 export const BZA_CORRIDOR = ["NDD", "TDD", "EE", "BZA", "TEL", "BPP", "CLX", "OGL"];
@@ -346,3 +386,38 @@ export interface GeoTrack {
   type: "LineString";
   coordinates: [number, number][];
 }
+
+// ------------------------------------------------------------------ Phase 8: live mode
+// From tle/live/contract.py (GET /api/v1/mode, POST /api/v1/live/fetch).
+
+export type Mode = "live" | "replay";
+
+export interface BudgetStatus {
+  used_today: number;
+  daily_budget: number;
+  detail_used_today: number;
+  remaining_month: number | null;
+  exhausted: boolean;
+  next_board_at: ISO | null;
+}
+
+export interface ModeInfo {
+  mode: Mode;
+  source: string;
+  now: ISO;
+  key_configured: boolean;
+  budget: BudgetStatus | null;
+  replay_url: string | null;
+  calibration_note: string | null;
+}
+
+export type LiveFetchReason = "ok" | "cached" | "budget" | "no_key" | "not_found" | "not_running" | "error";
+
+export interface LiveFetchResult {
+  run_id: string | null;
+  fetched: boolean;
+  reason: LiveFetchReason;
+}
+
+/** Credit line for live data (RailRadar); history and scoring keep ATTRIBUTION (pjay-in / NTES). */
+export const LIVE_ATTRIBUTION = "RailRadar (railradar.in)";

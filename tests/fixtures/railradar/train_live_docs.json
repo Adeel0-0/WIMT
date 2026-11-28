@@ -1,0 +1,123 @@
+{
+  "success": true,
+  "data": {
+    "trainNumber": "12919",
+    "trainName": "Malwa SF Express",
+    "startDate": "2026-11-02",
+    "lastUpdatedAt": "2026-11-02T14:01:51+05:30",
+    "status": "running",
+    "train": {
+      "number": "12919",
+      "name": "Malwa SF Express",
+      "type": "Superfast Express",
+      "category": "Express",
+      "source": {
+        "code": "DADN",
+        "name": "Dr. Ambedkar Nagar",
+        "lat": 22.55514,
+        "lng": 75.77084
+      },
+      "destination": {
+        "code": "SVDK",
+        "name": "Shri Mata Vaishno Devi Katra",
+        "lat": 32.98204,
+        "lng": 74.93541
+      },
+      "runDays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "distance": 1639.3,
+      "duration": 1720,
+      "avgSpeed": 57.2,
+      "maxSpeed": 105.2,
+      "totalHalts": 49,
+      "returnTrain": "12920",
+      "coachPosition": "ENG-SLRD-GEN-GEN-S6-S5-S4-S3-S2-S1-PC-M2-M1-B4-B3-B2-B1-A2-A1-H1-GEN-GEN-LPR"
+    },
+    "isLive": true,
+    "trackingMode": "real-time",
+    "previousHalt": {
+      "stationCode": "DWX",
+      "stationName": "Dewas",
+      "sequence": 13,
+      "distance": 59.9
+    },
+    "nextHalt": {
+      "stationCode": "MKC",
+      "stationName": "Maksi Jn",
+      "sequence": 24,
+      "distance": 141.8
+    },
+    "delayMinutes": 4,
+    "currentLocation": {
+      "stationCode": "UJN",
+      "stationName": "Ujjain Jn",
+      "sequence": 19,
+      "status": "at-station",
+      "isHalt": true,
+      "distanceFromOriginKm": 100.6,
+      "distanceFromLastStationKm": 0,
+      "speedKmh": 0,
+      "delayMinutes": 4
+    },
+    "route": [
+      {
+        "sequence": 1,
+        "stationCode": "DADN",
+        "stationName": "Dr. Ambedkar Nagar",
+        "isHalt": true,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-S6-S5-S4-S3-S2-S1-PC-M2-M1-B4-B3-B2-B1-A2-A1-H1-GEN-GEN-LPR",
+        "scheduledDeparture": "2026-11-02T11:50:00+05:30",
+        "departureDay": 1,
+        "actualDeparture": "2026-11-02T11:57:54+05:30",
+        "provenance": "observed",
+        "delayDeparture": 8,
+        "platform": "1",
+        "distance": 0,
+        "speedToNextStationKmph": 84.4
+      },
+      {
+        "sequence": 2,
+        "stationCode": "HKH",
+        "stationName": "Haranya Kheri",
+        "isHalt": false,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-S6-S5-S4-S3-S2-S1-PC-M2-M1-B4-B3-B2-B1-A2-A1-H1-GEN-GEN-LPR",
+        "scheduledArrival": "2026-11-02T11:52:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T11:52:00+05:30",
+        "departureDay": 1,
+        "distance": 3.4,
+        "speedToNextStationKmph": 84.4
+      },
+      {
+        "sequence": 3,
+        "stationCode": "RAU",
+        "stationName": "Rau",
+        "isHalt": false,
+        "status": "departed",
+        "coachPosition": "ENG-SLRD-GEN-GEN-S6-S5-S4-S3-S2-S1-PC-M2-M1-B4-B3-B2-B1-A2-A1-H1-GEN-GEN-LPR",
+        "scheduledArrival": "2026-11-02T11:57:00+05:30",
+        "arrivalDay": 1,
+        "scheduledDeparture": "2026-11-02T11:57:00+05:30",
+        "departureDay": 1,
+        "distance": 9.6,
+        "speedToNextStationKmph": 84.4
+      }
+    ],
+    "exceptions": []
+  },
+  "meta": {
+    "traceId": "550e8400-e29b-41d4-a716-446655440000",
+    "timestamp": "2026-11-02T14:02:28+05:30",
+    "executionTime": 21,
+    "source": "hybrid"
+  }
+}

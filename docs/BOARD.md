@@ -1,3 +1,33 @@
+# Agent board — Phase 8 (live mode: today's ETAs, user-approved 2026-11-28)
+
+Plan: `docs/live-mode-plan.md`. Contract: `tle/live/contract.py` (integrator-owned — import, never edit).
+Source: RailRadar API. **No key yet** (user is getting one): build and test against recorded
+fixtures only; no real RailRadar calls, no git, no pushes. The user's dev API may be on :8000 —
+leave it; use ports 8010+ and stop your servers. Always `uv run --no-sync`.
+Gate for every card: its own tests pass, the full suite still passes for touched modules,
+no edits outside scope, handoff in `docs/handoffs/<card>.md`.
+
+| Card | Title | Owner | State | Scope |
+|---|---|---|---|---|
+| C34 | RailRadar HTTP client + pure adapter | agent-rr | **Review** (39 tests; integrator set board-time quality 0.8; real-API field checks listed in handoff) | `tle/live/client.py`, `tle/ingest/railradar.py`, `tests/test_railradar.py`, `tests/fixtures/railradar/*` |
+| C35 | Quota budget + collector job | agent-collector | **Review** (22 tests; open Qs in handoff: client ctor, parse_exceptions, shared state file, sandbox config) | `tle/live/budget.py`, `tle/live/collector.py`, `jobs/collector.py`, `deploy/systemd/tle-collector.service`, `tests/test_collector.py` |
+| C36 | LiveEngine + live API mode | agent-liveserve | **Review** (15 new tests, full suite 343; hooks for integrator: engine state_factory, hold PIT, `--engine live`, 2-day window) | `tle/serve/live.py`, `tle/serve/state.py` (availability option only), `tle/api/app.py`, `tle/api/replay.py`, `tle/api/routes/live.py`, `.claude/launch.json`, `tests/test_live_engine.py` |
+| C37 | Web LIVE mode | agent-liveweb | **Merged** (101 web tests; build OK; scoreboard uses meta.champion + live card) | `web/**` |
+| C38 | Live scoring + current-champion scoreboard | agent-livescore | **Review** (39 tests; scoreboard_current = lgbm_q_r20261127 MAE 8.86 vs CF 14.14; ledger needs a `mode` column; lag_stress still v2) | `tle/ops/live_score.py`, `jobs/daily.py`, `tle/api/routes/v1.py` (scoreboard route only), `reports/scoreboard_current.*`, `tests/test_live_score.py` |
+| C39 | Integrate, browser check, commit | integrator | **Merged** (real-key smoke test still waits for the user's key) | — |
+
+**C39 integration (2026-11-28):** C34–C38 merged (C34/C35/C36/C38 rows above were reviewed and merged too).
+Integrator changes: board-time quality 0.8 (RailRadar `departedAt` may be sched+delay),
+`python -m tle.api --engine live`, launch config `tle-api-live`, live pages re-query the corridor
+every 15 s instead of every second. Suite: **382 py + 101 web passed**, web build OK.
+Browser (live engine on the real lake, no key): LIVE badge + real IST clock, no replay controls,
+"not connected" notice, search 12712 → "Could not get live data … add a RailRadar API key", no errors.
+Open: ledger `mode` column; hold scenario still uses occurred_at+LAG in live mode; engine
+state_factory hook; 2-day window misses 36 h+ runs; lag-stress card still from v2; check the real
+API fields listed in docs/handoffs/C34.md once a key exists.
+
+---
+
 # Agent board — Phase 7 (remaining plans, user-approved 2026-11-27)
 
 User choices: product gaps, real map, data fixes + 2025 archive; integrator implemented default

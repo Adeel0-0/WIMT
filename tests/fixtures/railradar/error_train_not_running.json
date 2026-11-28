@@ -1,0 +1,7 @@
+{
+  "_provenance": "Envelope and code from railradar.in/docs/errors; message/details values INVENTED (C34).",
+  "success": false,
+  "error": {"code": "TRAIN_NOT_RUNNING", "message": "Train does not run on the requested date",
+            "details": {"requestedDate": "2026-11-26", "runDays": ["mon", "wed"], "candidates": ["2026-11-25", "2026-11-30"]}},
+  "meta": {"timestamp": "2026-11-26T09:00:00+05:30", "traceId": "00000000-0000-0000-0000-000000000003"}
+}

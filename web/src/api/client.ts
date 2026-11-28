@@ -27,8 +27,11 @@ import type {
   GeoRun,
   GeoStation,
   GeoTrack,
+  LiveFetchResult,
+  ModeInfo,
 } from "../types";
 import { createDedupe } from "../lib/dedupe";
+import { resolveMode } from "../lib/live";
 
 export interface StreamSource {
   onopen: ((e: Event) => void) | null;
@@ -67,6 +70,10 @@ export interface Api {
   geoStations(stations: string[], signal?: AbortSignal): Promise<GeoStation[]>;
   geoTrack(stations: string[], signal?: AbortSignal): Promise<GeoTrack>;
   geoRuns(stations: string[], at: string, signal?: AbortSignal): Promise<GeoRun[]>;
+  // Phase 8: live mode (tle/live/contract.py). `mode()` never rejects: an older server without
+  // /mode, or any failure, resolves to replay.
+  mode(): Promise<ModeInfo>;
+  liveFetch(trainNo: string): Promise<LiveFetchResult>;
 }
 
 export class ApiError extends Error {
@@ -131,7 +138,7 @@ export function normaliseScoreboard(raw: unknown): Scoreboard {
   const tables = (obj.tables ?? {}) as Record<string, ScoreTable>;
   let lag: Record<string, Cell>[] = [];
   for (const [k, v] of Object.entries(obj)) {
-    if (k === "tables" || k === "meta") continue;
+    if (k === "tables" || k === "meta" || k === "live" || k === "source_file") continue;
     if (Array.isArray(v) && v.length && typeof v[0] === "object" && v[0] && "evidence_age_min" in v[0]) {
       lag = v as Record<string, Cell>[];
     } else if (v && typeof v === "object" && Array.isArray((v as ScoreTable).rows)) {
@@ -139,7 +146,14 @@ export function normaliseScoreboard(raw: unknown): Scoreboard {
       if (rows.length && "evidence_age_min" in rows[0]) lag = rows;
     }
   }
-  return { meta: (obj.meta ?? {}) as Record<string, unknown>, tables, lag_stress: lag };
+  const live = obj.live && typeof obj.live === "object" ? (obj.live as Scoreboard["live"]) : null;
+  return {
+    meta: (obj.meta ?? {}) as Record<string, unknown>,
+    tables,
+    lag_stress: lag,
+    source_file: typeof obj.source_file === "string" ? obj.source_file : null,
+    live,
+  };
 }
 
 export const httpApi: Api = {
@@ -176,9 +190,12 @@ export const httpApi: Api = {
   geoStations: (s, signal) => sj(`/geo/stations?stations=${enc(s.join(","))}`, signal),
   geoTrack: (s, signal) => sj(`/geo/track?stations=${enc(s.join(","))}`, signal),
   geoRuns: (s, at, signal) => gj(`/geo/runs?stations=${enc(s.join(","))}&at=${isoAt(at)}`, signal),
+  mode: () => resolveMode(() => j("/mode")),
+  liveFetch: (trainNo) => j(`/live/fetch`, post({ train_no: trainNo })),
 };
 
-/** Mock mode when VITE_MOCK=1, or automatically when /healthz does not answer. */
+/** Mock mode when VITE_MOCK=1 (or ?mock), or automatically when /healthz does not answer.
+ * VITE_MOCK_MODE=live (or ?mock=live) makes the mock behave like a server in LIVE mode. */
 export async function chooseApi(): Promise<Api> {
   if (import.meta.env.VITE_MOCK === "1" || new URLSearchParams(location.search).has("mock")) {
     return (await import("./mockApi")).mockApi;

@@ -3,6 +3,7 @@ import { useApi } from "../hooks";
 import type { CorridorStation, HoldRow, RunSummary } from "../types";
 import { formatIST, signedMin } from "../lib/time";
 import { ErrorNote } from "./bits";
+import { useMode } from "../mode";
 
 interface Props {
   runs: RunSummary[];
@@ -22,6 +23,7 @@ function aheadOf(run: RunSummary | undefined, stations: CorridorStation[]): Corr
 
 export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props) {
   const api = useApi();
+  const { live } = useMode();
   const running = runs.filter((r) => r.tier !== "EXCEPTION");
   const [runId, setRunId] = useState<string>("");
   const [station, setStation] = useState<string>("");
@@ -57,7 +59,7 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
       <header className="panel-head">
         <div>
           <h2 id="hold-h">What if a train is held?</h2>
-          <p className="run-meta">Propagates a hold through the timetable from the current replay moment.</p>
+          <p className="run-meta">Propagates a hold through the timetable from {live ? "now" : "the current replay moment"}.</p>
         </div>
       </header>
       <form className="hold-form" onSubmit={submit}>

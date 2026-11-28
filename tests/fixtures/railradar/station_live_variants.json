@@ -1,0 +1,38 @@
+{
+  "_provenance": "INVENTED (C34): shape follows the RailRadar docs sample. departedAt is documented in the page text but absent from the sample; live.actualArrival is a pure guess. Includes an overnight 23:58->00:08 stop, cancelled/upcoming/scheduled rows and junk rows.",
+  "success": true,
+  "data": {
+    "station": {"code": "BZA", "name": "Vijayawada Jn"},
+    "window": {"from": "01:00", "to": "07:00", "hoursBack": 2, "hoursAhead": 4},
+    "count": 10,
+    "trains": [
+      {"train": {"number": "12728", "name": "Godavari Express"},
+       "stop": {"sequence": 4, "arrival": "02:40", "departure": "02:55", "day": 2, "isHalt": true, "platform": "5"},
+       "live": {"type": "departed", "startDate": "2026-11-24", "departedAt": "2026-11-25T02:58:00+05:30", "delayMinutes": 3}},
+      {"train": {"number": "12727", "name": "Godavari Express"},
+       "stop": {"sequence": 10, "arrival": "01:50", "departure": "02:00", "day": 2, "isHalt": true, "platform": "6"},
+       "live": {"type": "departed", "startDate": "2026-11-24", "expectedDepartureTime": "2026-11-25T02:15:00+05:30", "delayMinutes": 15}},
+      {"train": {"number": "17230", "name": "Sabari Express"},
+       "stop": {"sequence": 30, "arrival": "23:50", "departure": "00:05", "day": 1, "isHalt": true, "platform": "1"},
+       "live": {"type": "at-station", "startDate": "2026-11-24", "expectedArrivalTime": "2026-11-25T02:55:00+05:30", "delayMinutes": 185}},
+      {"train": {"number": "12604", "name": "Hyderabad Chennai Express"},
+       "stop": {"sequence": 12, "arrival": "23:58", "departure": "00:08", "day": 1, "isHalt": true, "platform": "3"},
+       "live": {"type": "departed", "startDate": "2026-11-24", "delayMinutes": 170}},
+      {"train": {"number": "12861", "name": "Link Express"},
+       "stop": {"sequence": 1, "arrival": "02:50", "departure": "03:00", "day": 1, "isHalt": true, "platform": "2"},
+       "live": {"type": "at-station", "startDate": "2026-11-25", "actualArrival": "2026-11-25T02:52:00+05:30", "delayMinutes": 2}},
+      {"train": {"number": "12805", "name": "Janmabhoomi Express"},
+       "stop": {"sequence": 8, "arrival": "09:30", "departure": "09:40", "day": 1},
+       "live": {"type": "cancelled", "startDate": "2026-11-25", "expectedArrivalTime": "2026-11-25T09:30:00+05:30"}},
+      {"train": {"number": "12740", "name": "Garib Rath"},
+       "stop": {"sequence": 20, "arrival": "04:10", "departure": "04:20", "day": 2},
+       "live": {"type": "upcoming", "startDate": "2026-11-24", "expectedArrivalTime": "2026-11-25T04:30:00+05:30", "delayMinutes": 20}},
+      {"train": {"number": "22204", "name": "Duronto"},
+       "stop": {"sequence": 5, "arrival": "05:00", "departure": "05:05", "day": 1},
+       "live": {"type": "scheduled", "startDate": "2026-11-25"}},
+      {"train": {"number": "99999"}, "live": {"type": "departed"}},
+      "junk"
+    ]
+  },
+  "meta": {"traceId": "00000000-0000-0000-0000-000000000005", "timestamp": "2026-11-25T03:00:00+05:30", "source": "hybrid"}
+}

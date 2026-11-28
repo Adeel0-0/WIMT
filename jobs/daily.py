@@ -6,6 +6,8 @@
                daily files (validate, merge, quarantine, manifest)          tle.ops.sync
   audit        tle.audit report over the service dates the sync touched
                -> data/lake/audit/pjay_live-daily.md
+  live_score   score yesterday's LIVE ledger forecasts against the new NTES actuals
+               -> reports/live/ (tle.ops.live_score; guarded: never fails the job)
   prospective  score complete, never-used service dates with the champion (CHAMPION.json),
                seqnet challenger and baselines -> reports/prospective/      tle.ops.prospective
   drift        coverage / MAE vs carry-forward / null rates / source lag / quarantine
@@ -58,6 +60,7 @@ def run(argv: list[str] | None = None, *, steps=None) -> int:
     p.add_argument("--challenger-dir", default="models/seqnet_v2")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--skip-sync", action="store_true")
+    p.add_argument("--live-out", default="reports/live")
     a = p.parse_args(argv)
     lake, out = Path(a.lake), Path(a.out)
     ctx: dict = {"args": vars(a), "lake": lake, "out": out, "timings": {}}
@@ -75,6 +78,23 @@ def run(argv: list[str] | None = None, *, steps=None) -> int:
         if a.dry_run or not dates:
             return {"skipped": "no new service dates" if not dates else "dry-run"}
         return audit_dates(lake, a.source, dates, lake / "audit" / f"{a.source}-daily.md")
+
+    def s_live_score(c):
+        # Guarded (C38): a live-scoring failure is recorded here, never raised, so it can not
+        # turn the daily status into FAIL or change the exit code.
+        try:
+            from tle.ops import live_score as L
+
+            s = c.get("sync_obj")
+            last = getattr(s, "last_file_date", None)
+            if last is None:
+                from tle.ops.sync import last_file_date
+
+                last = last_file_date(lake, a.source)
+            return L.run(lake, out_dir=Path(a.live_out), last_file=last, dry_run=a.dry_run, log=_log)
+        except Exception as e:  # noqa: BLE001
+            _log(f"!! live_score failed (ignored): {type(e).__name__}: {e}")
+            return {"error": f"{type(e).__name__}: {e}"}
 
     def s_prospective(c):
         from tle.ops import prospective as P
@@ -119,10 +139,11 @@ def run(argv: list[str] | None = None, *, steps=None) -> int:
                   if r.get("sync") else None,
                   "prospective": {k: (r.get("prospective") or {}).get(k)
                                   for k in ("champion", "dates", "scored", "reports")},
+                  "live_score": r.get("live_score"),
                   "errors": c.get("errors", {}), "timings": c["timings"], "dry_run": a.dry_run}
         return notify(status, out, dry_run=a.dry_run, log=_log)
 
-    order = [("sync", s_sync), ("audit", s_audit), ("prospective", s_prospective),
+    order = [("sync", s_sync), ("audit", s_audit), ("live_score", s_live_score), ("prospective", s_prospective),
              ("drift", s_drift), ("notify", s_notify)]
     if steps:
         order = [(n, steps.get(n, f)) for n, f in order]
@@ -136,6 +157,11 @@ def run(argv: list[str] | None = None, *, steps=None) -> int:
         try:
             ctx["results"][name] = fn(ctx)
         except Exception as e:  # noqa: BLE001 — keep going so drift/notify still report
+            if name == "live_score":   # optional step: record, never FAIL the job
+                ctx["results"][name] = {"error": f"{type(e).__name__}: {e}"}
+                _log(f"!! live_score failed (ignored): {ctx['results'][name]['error']}")
+                ctx["timings"][name] = round(time.time() - t0, 1)
+                continue
             ctx["errors"][name] = f"{type(e).__name__}: {e}"
             _log(f"!! {name} failed: {ctx['errors'][name]}")
             traceback.print_exc()

@@ -1,0 +1,39 @@
+# Rail ETA live collector (card C35): RailRadar station boards + exceptions, quota-aware, 24/7.
+#   sudo cp deploy/systemd/tle-collector.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tle-collector.service
+# The key comes from /etc/rail-eta/env (RAILRADAR_API_KEY=...; chmod 600, never committed).
+# Without a key the job exits 2 and is not restarted (RestartPreventExitStatus). Logs (no key):
+#   journalctl -u tle-collector.service -n 200
+[Unit]
+Description=Rail ETA live collector (RailRadar -> lake, quota-aware)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=raileta
+Group=raileta
+WorkingDirectory=/opt/rail-eta
+EnvironmentFile=/etc/rail-eta/env
+Environment=PYTHONIOENCODING=utf-8
+Environment=PYTHONUNBUFFERED=1
+# Budget state persists in data/live/budget_state.json, so restarts keep the day's call count.
+ExecStart=/opt/rail-eta/.venv/bin/python jobs/collector.py --lake data/lake
+# SIGTERM -> stop event -> the current tick finishes, then exit.
+KillSignal=SIGTERM
+TimeoutStopSec=60
+Restart=always
+RestartSec=30
+# Exit 2 = no API key / config error: don't restart-loop, fix /etc/rail-eta/env instead.
+RestartPreventExitStatus=2
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/rail-eta/data
+MemoryMax=1G
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

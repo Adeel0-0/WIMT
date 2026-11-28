@@ -2521,3 +2521,136 @@ dialog.chat[open] {
     transition: none;
   }
 }
+
+/* ---------- C37: LIVE mode status strip ---------- */
+:root {
+  --live: #b3261e;
+  --on-live: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --live: #ff8a80;
+    --on-live: #2a0705;
+  }
+}
+:root[data-theme="dark"] {
+  --live: #ff8a80;
+  --on-live: #2a0705;
+}
+.live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--live);
+  color: var(--on-live);
+}
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot {
+    animation: live-pulse 2s ease-in-out infinite;
+  }
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-source {
+  align-self: center;
+}
+.live-paused {
+  font-weight: 650;
+  color: var(--overdue);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.live-more {
+  position: relative;
+  margin-left: auto;
+}
+.live-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: min(340px, calc(100vw - 32px));
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  font-size: 0.88rem;
+}
+.live-pop[hidden] {
+  display: none;
+}
+.live-pop p {
+  margin: 0 0 8px;
+}
+.live-pop p:last-child {
+  margin-bottom: 0;
+}
+.live-warn {
+  font-weight: 650;
+  color: var(--overdue);
+}
+.live-replay-link {
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.live-notice {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+.replay.live {
+  position: relative;
+}
+@media (max-width: 640px) {
+  /* the popover spans the strip, so it never runs off a phone screen */
+  .live-more {
+    position: static;
+    margin-left: 0;
+  }
+  .live-pop {
+    left: 0;
+    right: 0;
+    top: auto;
+    width: auto;
+    margin-top: 6px;
+  }
+}
+
+/* ---------- C37: live days card on the scoreboard ---------- */
+.sb-live-pooled {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 12px;
+}
+.sb-live-pooled div {
+  display: grid;
+  gap: 2px;
+}
+.sb-live-pooled dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.sb-live-pooled dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
