@@ -9,5 +9,5 @@ type ReplayProps = ComponentProps<typeof ReplayBar>;
 export function SessionBar(props: ReplayProps & { mode: ModeInfo; skewMs: number; nowMs?: number }) {
   const { mode, skewMs, nowMs, ...replay } = props;
   if (mode.mode === "live") return <LiveBar mode={mode} skewMs={skewMs} conn={replay.conn} mock={replay.mock} nowMs={nowMs} />;
-  return <ReplayBar {...replay} />;
+  return <ReplayBar {...replay} liveUrl={mode.live_url ?? null} />;
 }

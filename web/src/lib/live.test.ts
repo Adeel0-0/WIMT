@@ -52,6 +52,10 @@ describe("mode fallback", () => {
     expect(m.replay_url).toBe("/replay");
     expect(m.budget?.daily_budget).toBe(900);
   });
+  it("keeps live_url for a replay app mounted next to live", () => {
+    expect(normaliseMode({ mode: "replay", live_url: "/" }).live_url).toBe("/");
+    expect(normaliseMode({ mode: "replay" }).live_url).toBeUndefined();
+  });
   it("key_configured defaults to false", () => {
     expect(normaliseMode({ mode: "live" }).key_configured).toBe(false);
   });

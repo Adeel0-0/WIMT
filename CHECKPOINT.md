@@ -372,4 +372,7 @@ After approval + key: build adapter (tle/ingest/railradar.py) with fixture tests
 - Env note: in a fresh Windows worktree `core.autocrlf=true` + `*.txt text` checks out models/*/model_q*.txt
   with CRLF and LightGBM hard-aborts (pytest exits 127 at test_load_engine_live_never_crashes). Fix
   locally by copying LF files from the main checkout; proper fix = `.gitattributes` `models/**/*.txt -text`.
-- Not done: replay app has no link back to Live.
+- Follow-up (same day): replay strip links back to Live (`/mode` live_url="/" on the /replay app only;
+  ReplayBar "Live" link). `.gitattributes` `models/**/*.txt -text` so checkouts keep LightGBM files LF.
+  Fixed flaky test_both_replay_seeks_live_409 (clock ticks µs between seek and pause; CI failed on it).
+  Checks: pytest 377 passed 1 skipped; vitest 105 passed; tsc clean; vite build ok; browser Replay->Live->Past days.

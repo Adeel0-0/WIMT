@@ -34,6 +34,7 @@ export function normaliseMode(raw: unknown): ModeInfo {
 function pickStrings(o: Partial<ModeInfo>): Partial<ModeInfo> {
   const out: Partial<ModeInfo> = {};
   if (typeof o.replay_url === "string" && o.replay_url) out.replay_url = o.replay_url;
+  if (typeof o.live_url === "string" && o.live_url) out.live_url = o.live_url;
   if (typeof o.now === "string" && !Number.isNaN(Date.parse(o.now))) out.now = o.now;
   return out;
 }

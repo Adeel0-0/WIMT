@@ -15,6 +15,8 @@ interface Props {
   onSeek: (at: string) => void;
   /** Replay days the user can pick (replay_info.first_day..last_day). */
   days?: string[];
+  /** Link back to the live app when this replay is mounted next to one (/mode live_url). */
+  liveUrl?: string | null;
 }
 
 const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
@@ -42,7 +44,7 @@ export function ConnDot({ conn }: { conn: ConnState }) {
 }
 
 /** One row: day, clock, play/pause, speed and the time of day as a slider. */
-export function ReplayBar({ at, paused, speed, conn, onPaused, onSpeed, onSeek, days = [] }: Props) {
+export function ReplayBar({ at, paused, speed, conn, onPaused, onSpeed, onSeek, days = [], liveUrl = null }: Props) {
   const { day, t } = istParts(at);
   const dayStart = Date.parse(istDayStart(at));
   const minute = Math.floor((Date.parse(at) - dayStart) / 60000);
@@ -114,6 +116,11 @@ export function ReplayBar({ at, paused, speed, conn, onPaused, onSpeed, onSeek, 
         aria-valuetext={`${formatIST(shownIso)} IST`}
       />
       <ConnDot conn={conn} />
+      {liveUrl && (
+        <a className="sbar-link" href={liveUrl}>
+          Live
+        </a>
+      )}
     </section>
   );
 }

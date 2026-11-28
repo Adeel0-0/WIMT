@@ -1,7 +1,7 @@
 """Live-mode routes (card C36, contract tle/live/contract.py).
 
     GET  /api/v1/mode        -> {"mode", "source", "now", "key_configured", "budget",
-                                 "replay_url", "calibration_note"}
+                                 "replay_url", "calibration_note", "live_url"}
     POST /api/v1/live/fetch  {"train_no"} -> {"run_id", "fetched", "reason"}
 
 `/live/fetch` never calls RailRadar itself: it asks the in-process collector
@@ -37,6 +37,7 @@ class ModeInfo(BaseModel):
     budget: dict | None = None
     replay_url: str | None = None
     calibration_note: str | None = None
+    live_url: str | None = None     # set by the /replay app of TLE_ENGINE=live+lake: link back to live
 
 
 class FetchRequest(BaseModel):
@@ -104,6 +105,7 @@ def mode(request: Request):
         # TLE_REPLAY_URL wins; with TLE_ENGINE=live+lake the parent app sets "/replay/".
         replay_url=os.environ.get("TLE_REPLAY_URL") or getattr(request.app.state, "replay_url", None),
         calibration_note=CALIBRATION_NOTE if live else None,
+        live_url=None if live else getattr(request.app.state, "live_url", None),
     )
 
 

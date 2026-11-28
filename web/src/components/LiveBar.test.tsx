@@ -63,6 +63,12 @@ describe("live header", () => {
     expect(html).toContain("Speed");
     expect(html).toContain("Pause");
     expect(html).not.toContain("Past days");
+    expect(html).not.toContain('href="/"');
+  });
+  it("replay mounted next to a live app links back to it", () => {
+    const html = bar({ ...replayMode(), live_url: "/" });
+    expect(html).toContain('href="/"');
+    expect(html).toContain(">Live</a>");
   });
   it("explains a missing key plainly", () => {
     const html = bar({ ...live, key_configured: false, budget: null });

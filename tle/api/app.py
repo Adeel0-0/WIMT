@@ -18,7 +18,8 @@ second app from `create_app(<replay LakeEngine>)` mounted at "/replay" (API at
 /replay/api/v1/..., SPA at /replay/), each with its own SessionManager. Starlette does not run
 the lifespans of mounted apps, so the parent's lifespan loads the replay engine (sharing the live
 engine's model/issuer/graph/ledger, see LiveEngine.replay_engine) and flushes its ledger. In this
-mode /api/v1/mode answers replay_url="/replay/" unless TLE_REPLAY_URL is set.
+mode /api/v1/mode answers replay_url="/replay/" unless TLE_REPLAY_URL is set, and
+/replay/api/v1/mode answers live_url="/" (the replay strip's link back to live).
 `create_app(live_engine, replay_engine=...)` does the same with explicit engines (tests).
 """
 from __future__ import annotations
@@ -204,6 +205,7 @@ def create_app(engine: ServeEngine | None = None, *, replay_engine: ServeEngine 
     app.state.tick_s, app.state.heartbeat_s = tick_s, heartbeat_s
     app.state.replay_app = None
     app.state.replay_url = None     # /mode's replay_url when TLE_REPLAY_URL is not set
+    app.state.live_url = None       # /mode's live_url (set on the mounted /replay app)
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=False,
                        allow_methods=["*"], allow_headers=["*"])
     app.include_router(v1_router)
@@ -256,6 +258,7 @@ def create_app(engine: ServeEngine | None = None, *, replay_engine: ServeEngine 
 def _mount_replay(app: FastAPI, engine: ServeEngine | None, **kw) -> None:
     sub = create_app(engine, live_refresh=False, mount_replay=False, **kw)
     sub.state.sessions.live = False         # replay: seek / pause / speed allowed
+    sub.state.live_url = "/"                # the replay strip links back to the live app
     app.state.replay_app = sub
     app.state.replay_url = REPLAY_MOUNT + "/"
 

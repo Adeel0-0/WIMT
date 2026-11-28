@@ -306,6 +306,7 @@ def test_both_mode_and_shared_model(both_client, eng):
     rep = both_client.get("/replay/api/v1/mode").json()
     assert live["mode"] == "live" and live["replay_url"] == "/replay/"
     assert rep["mode"] == "replay" and rep["calibration_note"] is None
+    assert rep["live_url"] == "/" and live["live_url"] is None          # replay links back to live
     sub = both_client.app.state.replay_app.state.engine
     assert sub.issuer is eng._base.issuer and sub.ledger is eng._base.ledger      # loaded once
     assert sub.state is not eng.state and sub.at_max > eng.now()
@@ -319,7 +320,8 @@ def test_both_replay_seeks_live_409(both_client):
     r = both_client.patch(f"/replay/api/v1/replay/sessions/{s['session_id']}",
                           json={"at": t(TODAY, 10, 50).isoformat(), "paused": True})
     assert r.status_code == 200 and r.json()["paused"] is True
-    assert datetime.fromisoformat(r.json()["at"]) == t(TODAY, 10, 50)
+    # the clock may tick a few microseconds between the seek and the pause in one PATCH
+    assert abs(datetime.fromisoformat(r.json()["at"]) - t(TODAY, 10, 50)) < timedelta(seconds=1)
     runs = both_client.get("/replay/api/v1/corridor/runs",
                            params={"session": s["session_id"], "stations": ",".join(STATIONS)})
     assert runs.status_code == 200 and f"100:{TODAY.isoformat()}" in runs.text

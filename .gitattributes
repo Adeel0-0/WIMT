@@ -4,3 +4,5 @@
 *.yml text eol=lf
 *.parquet binary
 *.txt text
+# LightGBM model files: never convert line endings (CRLF makes LightGBM abort on load)
+models/**/*.txt -text
