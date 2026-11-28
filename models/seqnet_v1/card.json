@@ -1,0 +1,106 @@
+{
+  "created_at": "2026-11-27T08:26:40+00:00",
+  "version": "seqnet_v1",
+  "title": "SeqNet v1 (neural shadow) vs LightGBM champion",
+  "generated_at": "2026-11-27T08:26:40+00:00",
+  "data_source": "pjay-in/indian-railways-delays (NTES, CC BY 4.0), source=pjay_live",
+  "features_version": "2",
+  "split_dates": {
+    "train": [
+      "2026-10-08",
+      "2026-11-04"
+    ],
+    "calib": [
+      "2026-11-06",
+      "2026-11-12"
+    ],
+    "test": [
+      "2026-11-14",
+      "2026-11-23"
+    ]
+  },
+  "rows": {
+    "train": 2666503,
+    "calib": 1768537,
+    "test": 2496862,
+    "es": 400369
+  },
+  "groups": {
+    "train": 399037,
+    "es": 60000
+  },
+  "lag_assumption_min": 2.0,
+  "ctx_features_present": "none (all null in this version)",
+  "own_history": true,
+  "net": {
+    "d": 64,
+    "n_heads": 4,
+    "n_layers": 2,
+    "batch_groups": 1024,
+    "lr": 0.002,
+    "epochs": 20
+  },
+  "best_epoch": 16,
+  "seconds": {
+    "fit": 2127,
+    "events": 1,
+    "predict_calibrate": 32,
+    "wall": 2250
+  },
+  "hardware": "CPU only (torch CPU build, 8 threads)",
+  "conformal_strata": [
+    "horizon_bucket",
+    "freshness"
+  ],
+  "models": {
+    "seqnet": "seqnet_v1",
+    "lgbm_q": "lgbm_q_v2"
+  },
+  "test_overall": [
+    {
+      "model": "carry_forward",
+      "group": "all",
+      "n": 1893489,
+      "n_runs": 15592,
+      "mae": 13.985367224208854,
+      "median_ae": 8.0,
+      "p90_ae": 34.0,
+      "bias": -5.290846157543033,
+      "within5": 0.4110676111664763,
+      "coverage": 0.05372885715206162,
+      "width_median": 0.0,
+      "pinball": 6.992683612104427,
+      "interval_score": 139.85367224208858
+    },
+    {
+      "model": "lgbm_q",
+      "group": "all",
+      "n": 1893489,
+      "n_runs": 15592,
+      "mae": 8.830262763415366,
+      "median_ae": 4.445616245269775,
+      "p90_ae": 21.13174057006836,
+      "bias": -1.8768620945001022,
+      "within5": 0.5338995895936021,
+      "coverage": 0.7969763753578711,
+      "width_median": 22.332804679870605,
+      "pinball": 2.9423973244631743,
+      "interval_score": 44.1206059168184
+    },
+    {
+      "model": "seqnet",
+      "group": "all",
+      "n": 1893489,
+      "n_runs": 15592,
+      "mae": 8.760570506331508,
+      "median_ae": 4.444755554199219,
+      "p90_ae": 20.80336875915527,
+      "bias": -1.885065079285138,
+      "within5": 0.5347910655937267,
+      "coverage": 0.7952784515780129,
+      "width_median": 21.595301151275635,
+      "pinball": 2.9226672851985884,
+      "interval_score": 43.877166024300124
+    }
+  ]
+}

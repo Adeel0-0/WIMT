@@ -1,0 +1,7 @@
+age= 0.0 min  n=1,893,489  CF=13.99  LGBM=8.84  cov=0.809  (154s)
+age= 2.0 min  n=1,890,480  CF=14.00  LGBM=8.84  cov=0.797  (154s)
+age= 5.0 min  n=1,873,736  CF=14.11  LGBM=8.89  cov=0.777  (145s)
+age=10.0 min  n=1,787,392  CF=14.65  LGBM=9.23  cov=0.749  (104s)
+age=20.0 min  n=1,586,357  CF=15.93  LGBM=10.05  cov=0.708  (84s)
+age=30.0 min  n=1,407,254  CF=17.15  LGBM=10.85  cov=0.677  (72s)
+-> reports\lag_stress.md

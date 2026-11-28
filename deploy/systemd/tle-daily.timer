@@ -1,0 +1,13 @@
+# 06:00 IST every day (systemd >= 235 understands the time-zone suffix; Ubuntu 22.04+ is fine).
+[Unit]
+Description=Run the Rail ETA daily pipeline at 06:00 IST
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 Asia/Kolkata
+# Run at boot if the VM was off at 06:00.
+Persistent=true
+RandomizedDelaySec=120
+Unit=tle-daily.service
+
+[Install]
+WantedBy=timers.target

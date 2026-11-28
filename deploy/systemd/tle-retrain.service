@@ -1,0 +1,21 @@
+# Rail ETA weekly retrain (card C26), started by tle-retrain.timer. Dry run by default:
+# set TLE_RETRAIN_ARGS= (empty) in /etc/rail-eta/env to allow champion promotion.
+[Unit]
+Description=Rail ETA weekly retrain + promotion gate
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=raileta
+Group=raileta
+WorkingDirectory=/opt/rail-eta
+Environment=TLE_RETRAIN_ARGS=--dry-run
+EnvironmentFile=/etc/rail-eta/env
+ExecStart=/bin/sh -c 'exec /opt/rail-eta/.venv/bin/python jobs/retrain.py $TLE_RETRAIN_ARGS'
+TimeoutStartSec=7200
+Nice=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/rail-eta/data /opt/rail-eta/reports /opt/rail-eta/models

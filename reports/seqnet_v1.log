@@ -1,0 +1,42 @@
+rows train=2,666,503 calib=1,768,537 test=2,496,862 es=400,369 ctx_present=[] load 1s
+own-history events loaded in 1s: train=998,520, calib=279,136, test=394,647, es=279,136
+[seqnet] epoch 1/20 train=3.6464 valid=3.2189 (81.1s)
+[seqnet] epoch 2/20 train=2.9409 valid=3.0956 (80.1s)
+[seqnet] epoch 3/20 train=2.8617 valid=3.2973 (111.4s)
+[seqnet] epoch 4/20 train=2.8207 valid=3.0843 (216.9s)
+[seqnet] epoch 5/20 train=2.7608 valid=3.0500 (342.3s)
+[seqnet] epoch 6/20 train=2.7505 valid=2.9415 (203.9s)
+[seqnet] epoch 7/20 train=2.7219 valid=2.9286 (191.7s)
+[seqnet] epoch 8/20 train=2.6979 valid=2.9181 (86.6s)
+[seqnet] epoch 9/20 train=2.6837 valid=2.9135 (84.7s)
+[seqnet] epoch 10/20 train=2.6698 valid=2.9114 (87.3s)
+[seqnet] epoch 11/20 train=2.6509 valid=2.8931 (86.7s)
+[seqnet] epoch 12/20 train=2.6377 valid=2.9140 (87.8s)
+[seqnet] epoch 13/20 train=2.6230 valid=2.8917 (83.1s)
+[seqnet] epoch 14/20 train=2.6117 valid=2.8872 (85.6s)
+[seqnet] epoch 15/20 train=2.6034 valid=2.8914 (91.9s)
+[seqnet] epoch 16/20 train=2.5934 valid=2.8733 (93.1s)
+[seqnet] epoch 17/20 train=2.5859 valid=2.8821 (100.7s)
+[seqnet] time budget reached
+fit done in 2127s (best epoch 16)
+predict done (32s)
+shape: (3, 7)
+┌───────────────┬─────────┬───────────┬──────────┬──────────────┬──────────┬────────────────┐
+│ model         ┆ n       ┆ mae       ┆ coverage ┆ width_median ┆ pinball  ┆ interval_score │
+│ ---           ┆ ---     ┆ ---       ┆ ---      ┆ ---          ┆ ---      ┆ ---            │
+│ str           ┆ i64     ┆ f64       ┆ f64      ┆ f64          ┆ f64      ┆ f64            │
+╞═══════════════╪═════════╪═══════════╪══════════╪══════════════╪══════════╪════════════════╡
+│ carry_forward ┆ 1893489 ┆ 13.985367 ┆ 0.053729 ┆ 0.0          ┆ 6.992684 ┆ 139.853672     │
+│ lgbm_q        ┆ 1893489 ┆ 8.830263  ┆ 0.796976 ┆ 22.332805    ┆ 2.942397 ┆ 44.120606      │
+│ seqnet        ┆ 1893489 ┆ 8.760571  ┆ 0.795278 ┆ 21.595301    ┆ 2.922667 ┆ 43.877166      │
+└───────────────┴─────────┴───────────┴──────────┴──────────────┴──────────┴────────────────┘
+shape: (2, 11)
+┌───────────────┬────────┬───────┬─────────┬───┬───────────┬────────────┬───────────┬───────────┐
+│ base          ┆ model  ┆ group ┆ n       ┆ … ┆ delta     ┆ pct        ┆ ci_lo     ┆ ci_hi     │
+│ ---           ┆ ---    ┆ ---   ┆ ---     ┆   ┆ ---       ┆ ---        ┆ ---       ┆ ---       │
+│ str           ┆ str    ┆ str   ┆ i64     ┆   ┆ f64       ┆ f64        ┆ f64       ┆ f64       │
+╞═══════════════╪════════╪═══════╪═════════╪═══╪═══════════╪════════════╪═══════════╪═══════════╡
+│ carry_forward ┆ seqnet ┆ all   ┆ 1893489 ┆ … ┆ -5.224797 ┆ -37.359024 ┆ -5.390996 ┆ -5.028587 │
+│ lgbm_q        ┆ seqnet ┆ all   ┆ 1893489 ┆ … ┆ -0.069692 ┆ -0.789243  ┆ -0.091934 ┆ -0.035384 │
+└───────────────┴────────┴───────┴─────────┴───┴───────────┴────────────┴───────────┴───────────┘
+done in 2250s -> reports\seqnet_v1.md

@@ -1,0 +1,5 @@
+{"type": "FeatureCollection", "features": [
+ {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[77.2195, 28.6430], [78.1828, 26.2183]]},
+  "properties": {"number": "1001", "name": "Test Mail", "from_station_code": "NDLS", "to_station_code": "GWL",
+                 "departure": "06:00:00", "arrival": "10:00:00", "distance": 313, "duration_h": 4, "duration_m": 0}}
+]}

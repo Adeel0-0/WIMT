@@ -1,0 +1,10 @@
+{"type": "FeatureCollection", "features": [
+ {"type": "Feature", "geometry": {"type": "Point", "coordinates": [77.2195, 28.6430]},
+  "properties": {"state": "Delhi", "code": "NDLS", "name": "New Delhi", "zone": "NR", "address": "Ajmeri Gate"}},
+ {"type": "Feature", "geometry": null,
+  "properties": {"state": "Uttar Pradesh", "code": "AGC", "name": "Agra Cantt", "zone": "NCR", "address": null}},
+ {"type": "Feature", "geometry": null,
+  "properties": {"state": "Delhi", "code": "NDLS", "name": "New Delhi Duplicate", "zone": "NR", "address": null}},
+ {"type": "Feature", "geometry": {"type": "Point", "coordinates": [78.1828, 26.2183]},
+  "properties": {"state": "Madhya Pradesh", "code": " gwl ", "name": "Gwalior", "zone": "NCR", "address": null}}
+]}

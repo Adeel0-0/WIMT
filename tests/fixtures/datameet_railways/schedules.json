@@ -1,0 +1,10 @@
+[
+ {"arrival": "None", "day": 1, "train_name": "Test Mail", "station_name": "New Delhi", "station_code": "NDLS", "id": 1, "train_number": "1001", "departure": "06:00:00"},
+ {"arrival": "08:00:00", "day": 1, "train_name": "Test Mail", "station_name": "Agra Cantt", "station_code": "AGC", "id": 2, "train_number": "1001", "departure": "08:05:00"},
+ {"arrival": "10:00:00", "day": 1, "train_name": "Test Mail", "station_name": "Gwalior", "station_code": "GWL", "id": 3, "train_number": "1001", "departure": "None"},
+ {"arrival": "None", "day": 1, "train_name": "Other", "station_name": "New Delhi", "station_code": "NDLS", "id": 10, "train_number": "1002", "departure": "07:00:00"},
+ {"arrival": "09:00:00", "day": 1, "train_name": "Other", "station_name": "Agra Cantt", "station_code": "agc", "id": 11, "train_number": "1002", "departure": "None"},
+ {"arrival": "09:00:00", "day": 1, "train_name": "Shuffled", "station_name": "Agra Cantt", "station_code": "AGC", "id": 22, "train_number": "1003", "departure": "None"},
+ {"arrival": "None", "day": 1, "train_name": "Shuffled", "station_name": "New Delhi", "station_code": "NDLS", "id": 21, "train_number": "1003", "departure": "07:30:00"},
+ {"arrival": "11:00:00", "day": 1, "train_name": "Shuffled", "station_name": "Xyz Halt", "station_code": "XYZ", "id": 23, "train_number": "1003", "departure": "None"}
+]

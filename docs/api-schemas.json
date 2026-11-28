@@ -1,0 +1,2042 @@
+{
+ "RunView": {
+  "$defs": {
+   "Evidence": {
+    "properties": {
+     "event": {
+      "enum": [
+       "ARR",
+       "DEP"
+      ],
+      "title": "Event",
+      "type": "string"
+     },
+     "station": {
+      "title": "Station",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+     },
+     "age_min": {
+      "title": "Age Min",
+      "type": "number"
+     },
+     "delay_min": {
+      "title": "Delay Min",
+      "type": "number"
+     },
+     "source": {
+      "default": "pjay_live",
+      "title": "Source",
+      "type": "string"
+     },
+     "reported": {
+      "default": true,
+      "title": "Reported",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "event",
+     "station",
+     "seq",
+     "at",
+     "age_min",
+     "delay_min"
+    ],
+    "title": "Evidence",
+    "type": "object"
+   },
+   "StopForecast": {
+    "properties": {
+     "fc_id": {
+      "title": "Fc Id",
+      "type": "string"
+     },
+     "issued_at": {
+      "format": "date-time",
+      "title": "Issued At",
+      "type": "string"
+     },
+     "tier": {
+      "enum": [
+       "FRESH",
+       "AGING",
+       "STALE",
+       "DARK",
+       "EXCEPTION"
+      ],
+      "title": "Tier",
+      "type": "string"
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta"
+     },
+     "window": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/Window"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "carry_forward": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carry Forward"
+     },
+     "model": {
+      "default": "lgbm_q_v2",
+      "title": "Model",
+      "type": "string"
+     },
+     "overdue": {
+      "default": false,
+      "title": "Overdue",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fc_id",
+     "issued_at",
+     "tier",
+     "eta",
+     "window",
+     "carry_forward"
+    ],
+    "title": "StopForecast",
+    "type": "object"
+   },
+   "StopView": {
+    "properties": {
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "station": {
+      "title": "Station",
+      "type": "string"
+     },
+     "sched_arr": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sched Arr"
+     },
+     "sched_dep": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sched Dep"
+     },
+     "actual_arr": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Actual Arr"
+     },
+     "actual_dep": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Actual Dep"
+     },
+     "status": {
+      "enum": [
+       "passed",
+       "next",
+       "upcoming"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "forecast": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/StopForecast"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
+     }
+    },
+    "required": [
+     "seq",
+     "station",
+     "sched_arr",
+     "sched_dep",
+     "status"
+    ],
+    "title": "StopView",
+    "type": "object"
+   },
+   "Window": {
+    "properties": {
+     "lo": {
+      "format": "date-time",
+      "title": "Lo",
+      "type": "string"
+     },
+     "hi": {
+      "format": "date-time",
+      "title": "Hi",
+      "type": "string"
+     },
+     "nominal": {
+      "default": 0.8,
+      "title": "Nominal",
+      "type": "number"
+     }
+    },
+    "required": [
+     "lo",
+     "hi"
+    ],
+    "title": "Window",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "train_no": {
+    "title": "Train No",
+    "type": "string"
+   },
+   "train_name": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Train Name"
+   },
+   "category": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Category"
+   },
+   "service_date": {
+    "format": "date",
+    "title": "Service Date",
+    "type": "string"
+   },
+   "as_of": {
+    "format": "date-time",
+    "title": "As Of",
+    "type": "string"
+   },
+   "status": {
+    "enum": [
+     "not_started",
+     "running",
+     "completed",
+     "cancelled",
+     "diverted"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "tier": {
+    "enum": [
+     "FRESH",
+     "AGING",
+     "STALE",
+     "DARK",
+     "EXCEPTION"
+    ],
+    "title": "Tier",
+    "type": "string"
+   },
+   "evidence": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/Evidence"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "stops": {
+    "items": {
+     "$ref": "#/$defs/StopView"
+    },
+    "title": "Stops",
+    "type": "array"
+   }
+  },
+  "required": [
+   "run_id",
+   "train_no",
+   "service_date",
+   "as_of",
+   "status",
+   "tier",
+   "evidence",
+   "stops"
+  ],
+  "title": "RunView",
+  "type": "object"
+ },
+ "RunSummary": {
+  "description": "One dot on the corridor twin.",
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "train_no": {
+    "title": "Train No",
+    "type": "string"
+   },
+   "category": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Category"
+   },
+   "direction": {
+    "enum": [
+     "up",
+     "down"
+    ],
+    "title": "Direction",
+    "type": "string"
+   },
+   "from_station": {
+    "title": "From Station",
+    "type": "string"
+   },
+   "to_station": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "To Station"
+   },
+   "position": {
+    "title": "Position",
+    "type": "number"
+   },
+   "position_inferred": {
+    "default": true,
+    "title": "Position Inferred",
+    "type": "boolean"
+   },
+   "delay_min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Delay Min"
+   },
+   "tier": {
+    "enum": [
+     "FRESH",
+     "AGING",
+     "STALE",
+     "DARK",
+     "EXCEPTION"
+    ],
+    "title": "Tier",
+    "type": "string"
+   },
+   "next_eta": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Next Eta"
+   }
+  },
+  "required": [
+   "run_id",
+   "train_no",
+   "direction",
+   "from_station",
+   "to_station",
+   "position",
+   "delay_min",
+   "tier"
+  ],
+  "title": "RunSummary",
+  "type": "object"
+ },
+ "CorridorStation": {
+  "properties": {
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "offset_min": {
+    "title": "Offset Min",
+    "type": "number"
+   },
+   "is_junction": {
+    "default": false,
+    "title": "Is Junction",
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "station",
+   "offset_min"
+  ],
+  "title": "CorridorStation",
+  "type": "object"
+ },
+ "BoardRow": {
+  "$defs": {
+   "StopForecast": {
+    "properties": {
+     "fc_id": {
+      "title": "Fc Id",
+      "type": "string"
+     },
+     "issued_at": {
+      "format": "date-time",
+      "title": "Issued At",
+      "type": "string"
+     },
+     "tier": {
+      "enum": [
+       "FRESH",
+       "AGING",
+       "STALE",
+       "DARK",
+       "EXCEPTION"
+      ],
+      "title": "Tier",
+      "type": "string"
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta"
+     },
+     "window": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/Window"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "carry_forward": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carry Forward"
+     },
+     "model": {
+      "default": "lgbm_q_v2",
+      "title": "Model",
+      "type": "string"
+     },
+     "overdue": {
+      "default": false,
+      "title": "Overdue",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fc_id",
+     "issued_at",
+     "tier",
+     "eta",
+     "window",
+     "carry_forward"
+    ],
+    "title": "StopForecast",
+    "type": "object"
+   },
+   "Window": {
+    "properties": {
+     "lo": {
+      "format": "date-time",
+      "title": "Lo",
+      "type": "string"
+     },
+     "hi": {
+      "format": "date-time",
+      "title": "Hi",
+      "type": "string"
+     },
+     "nominal": {
+      "default": 0.8,
+      "title": "Nominal",
+      "type": "number"
+     }
+    },
+    "required": [
+     "lo",
+     "hi"
+    ],
+    "title": "Window",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "train_no": {
+    "title": "Train No",
+    "type": "string"
+   },
+   "category": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Category"
+   },
+   "sched_arr": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Sched Arr"
+   },
+   "actual_arr": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Actual Arr"
+   },
+   "forecast": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/StopForecast"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null
+   }
+  },
+  "required": [
+   "run_id",
+   "train_no",
+   "sched_arr"
+  ],
+  "title": "BoardRow",
+  "type": "object"
+ },
+ "StopForecast": {
+  "$defs": {
+   "Window": {
+    "properties": {
+     "lo": {
+      "format": "date-time",
+      "title": "Lo",
+      "type": "string"
+     },
+     "hi": {
+      "format": "date-time",
+      "title": "Hi",
+      "type": "string"
+     },
+     "nominal": {
+      "default": 0.8,
+      "title": "Nominal",
+      "type": "number"
+     }
+    },
+    "required": [
+     "lo",
+     "hi"
+    ],
+    "title": "Window",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "fc_id": {
+    "title": "Fc Id",
+    "type": "string"
+   },
+   "issued_at": {
+    "format": "date-time",
+    "title": "Issued At",
+    "type": "string"
+   },
+   "tier": {
+    "enum": [
+     "FRESH",
+     "AGING",
+     "STALE",
+     "DARK",
+     "EXCEPTION"
+    ],
+    "title": "Tier",
+    "type": "string"
+   },
+   "eta": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Eta"
+   },
+   "window": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/Window"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "carry_forward": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Carry Forward"
+   },
+   "model": {
+    "default": "lgbm_q_v2",
+    "title": "Model",
+    "type": "string"
+   },
+   "overdue": {
+    "default": false,
+    "title": "Overdue",
+    "type": "boolean"
+   },
+   "reasons": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Reasons",
+    "type": "array"
+   }
+  },
+  "required": [
+   "fc_id",
+   "issued_at",
+   "tier",
+   "eta",
+   "window",
+   "carry_forward"
+  ],
+  "title": "StopForecast",
+  "type": "object"
+ },
+ "ExplainView": {
+  "$defs": {
+   "Contribution": {
+    "properties": {
+     "feature": {
+      "title": "Feature",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "minutes": {
+      "title": "Minutes",
+      "type": "number"
+     }
+    },
+    "required": [
+     "feature",
+     "value",
+     "minutes"
+    ],
+    "title": "Contribution",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "fc_id": {
+    "title": "Fc Id",
+    "type": "string"
+   },
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "seq": {
+    "title": "Seq",
+    "type": "integer"
+   },
+   "changed": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Changed",
+    "type": "array"
+   },
+   "contributions": {
+    "items": {
+     "$ref": "#/$defs/Contribution"
+    },
+    "title": "Contributions",
+    "type": "array"
+   },
+   "note": {
+    "default": "Contributions explain the model's estimate; they are not confirmed causes. A cause attributed to a named train needs an operations record.",
+    "title": "Note",
+    "type": "string"
+   }
+  },
+  "required": [
+   "fc_id",
+   "run_id",
+   "seq",
+   "changed",
+   "contributions"
+  ],
+  "title": "ExplainView",
+  "type": "object"
+ },
+ "HoldRow": {
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "event": {
+    "enum": [
+     "ARR",
+     "DEP"
+    ],
+    "title": "Event",
+    "type": "string"
+   },
+   "eta_base": {
+    "format": "date-time",
+    "title": "Eta Base",
+    "type": "string"
+   },
+   "eta": {
+    "format": "date-time",
+    "title": "Eta",
+    "type": "string"
+   },
+   "delta_min": {
+    "title": "Delta Min",
+    "type": "number"
+   },
+   "binding_constraint": {
+    "title": "Binding Constraint",
+    "type": "string"
+   },
+   "binding_run_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Binding Run Id"
+   },
+   "hypothetical": {
+    "default": true,
+    "title": "Hypothetical",
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "run_id",
+   "station",
+   "event",
+   "eta_base",
+   "eta",
+   "delta_min",
+   "binding_constraint",
+   "binding_run_id"
+  ],
+  "title": "HoldRow",
+  "type": "object"
+ },
+ "ReplayInfo": {
+  "$defs": {
+   "CorridorStation": {
+    "properties": {
+     "station": {
+      "title": "Station",
+      "type": "string"
+     },
+     "offset_min": {
+      "title": "Offset Min",
+      "type": "number"
+     },
+     "is_junction": {
+      "default": false,
+      "title": "Is Junction",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "station",
+     "offset_min"
+    ],
+    "title": "CorridorStation",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "first_day": {
+    "format": "date",
+    "title": "First Day",
+    "type": "string"
+   },
+   "last_day": {
+    "format": "date",
+    "title": "Last Day",
+    "type": "string"
+   },
+   "default_start": {
+    "format": "date-time",
+    "title": "Default Start",
+    "type": "string"
+   },
+   "corridor": {
+    "items": {
+     "$ref": "#/$defs/CorridorStation"
+    },
+    "title": "Corridor",
+    "type": "array"
+   }
+  },
+  "required": [
+   "first_day",
+   "last_day",
+   "default_start",
+   "corridor"
+  ],
+  "title": "ReplayInfo",
+  "type": "object"
+ },
+ "StreamEvent": {
+  "properties": {
+   "type": {
+    "enum": [
+     "clock",
+     "forecast.revised",
+     "observation.received",
+     "freshness.changed",
+     "run.status",
+     "alert",
+     "crowd.report"
+    ],
+    "title": "Type",
+    "type": "string"
+   },
+   "at": {
+    "format": "date-time",
+    "title": "At",
+    "type": "string"
+   },
+   "run_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Run Id"
+   },
+   "payload": {
+    "additionalProperties": true,
+    "title": "Payload",
+    "type": "object"
+   }
+  },
+  "required": [
+   "type",
+   "at"
+  ],
+  "title": "StreamEvent",
+  "type": "object"
+ },
+ "ConnectionRequest": {
+  "properties": {
+   "inbound_run_id": {
+    "title": "Inbound Run Id",
+    "type": "string"
+   },
+   "outbound_run_id": {
+    "title": "Outbound Run Id",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "walk_min": {
+    "default": 10.0,
+    "title": "Walk Min",
+    "type": "number"
+   },
+   "at": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "At"
+   }
+  },
+  "required": [
+   "inbound_run_id",
+   "outbound_run_id",
+   "station"
+  ],
+  "title": "ConnectionRequest",
+  "type": "object"
+ },
+ "ConnectionView": {
+  "$defs": {
+   "Backup": {
+    "properties": {
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "train_no": {
+      "title": "Train No",
+      "type": "string"
+     },
+     "sched_dep": {
+      "format": "date-time",
+      "title": "Sched Dep",
+      "type": "string"
+     },
+     "reaches": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reaches",
+      "type": "array"
+     },
+     "note": {
+      "default": "From the timetable; check seat availability with IRCTC/NTES.",
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run_id",
+     "train_no",
+     "sched_dep"
+    ],
+    "title": "Backup",
+    "type": "object"
+   },
+   "StopForecast": {
+    "properties": {
+     "fc_id": {
+      "title": "Fc Id",
+      "type": "string"
+     },
+     "issued_at": {
+      "format": "date-time",
+      "title": "Issued At",
+      "type": "string"
+     },
+     "tier": {
+      "enum": [
+       "FRESH",
+       "AGING",
+       "STALE",
+       "DARK",
+       "EXCEPTION"
+      ],
+      "title": "Tier",
+      "type": "string"
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta"
+     },
+     "window": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/Window"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "carry_forward": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carry Forward"
+     },
+     "model": {
+      "default": "lgbm_q_v2",
+      "title": "Model",
+      "type": "string"
+     },
+     "overdue": {
+      "default": false,
+      "title": "Overdue",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fc_id",
+     "issued_at",
+     "tier",
+     "eta",
+     "window",
+     "carry_forward"
+    ],
+    "title": "StopForecast",
+    "type": "object"
+   },
+   "Window": {
+    "properties": {
+     "lo": {
+      "format": "date-time",
+      "title": "Lo",
+      "type": "string"
+     },
+     "hi": {
+      "format": "date-time",
+      "title": "Hi",
+      "type": "string"
+     },
+     "nominal": {
+      "default": 0.8,
+      "title": "Nominal",
+      "type": "number"
+     }
+    },
+    "required": [
+     "lo",
+     "hi"
+    ],
+    "title": "Window",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "walk_min": {
+    "title": "Walk Min",
+    "type": "number"
+   },
+   "inbound": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/StopForecast"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "outbound_dep_lo": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Outbound Dep Lo"
+   },
+   "outbound_dep_hi": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Outbound Dep Hi"
+   },
+   "outbound_sched_dep": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Outbound Sched Dep"
+   },
+   "margin_worst_min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Margin Worst Min"
+   },
+   "margin_best_min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Margin Best Min"
+   },
+   "label": {
+    "enum": [
+     "comfortable",
+     "tight",
+     "at_risk",
+     "missed",
+     "unknown"
+    ],
+    "title": "Label",
+    "type": "string"
+   },
+   "basis": {
+    "enum": [
+     "margins",
+     "paired_history"
+    ],
+    "title": "Basis",
+    "type": "string"
+   },
+   "paired_success_rate": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Paired Success Rate"
+   },
+   "paired_n": {
+    "anyOf": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Paired N"
+   },
+   "tier": {
+    "enum": [
+     "FRESH",
+     "AGING",
+     "STALE",
+     "DARK",
+     "EXCEPTION"
+    ],
+    "title": "Tier",
+    "type": "string"
+   },
+   "backups": {
+    "items": {
+     "$ref": "#/$defs/Backup"
+    },
+    "title": "Backups",
+    "type": "array"
+   },
+   "explanation": {
+    "default": "",
+    "title": "Explanation",
+    "type": "string"
+   }
+  },
+  "required": [
+   "station",
+   "walk_min",
+   "inbound",
+   "outbound_dep_lo",
+   "outbound_dep_hi",
+   "outbound_sched_dep",
+   "margin_worst_min",
+   "margin_best_min",
+   "label",
+   "basis",
+   "tier"
+  ],
+  "title": "ConnectionView",
+  "type": "object"
+ },
+ "SubscriptionRequest": {
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "kind": {
+    "default": "eta_change",
+    "enum": [
+     "eta_change",
+     "connection_risk",
+     "leave_by"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "threshold_min": {
+    "default": 10.0,
+    "title": "Threshold Min",
+    "type": "number"
+   },
+   "channel": {
+    "default": "in_app",
+    "enum": [
+     "in_app",
+     "telegram"
+    ],
+    "title": "Channel",
+    "type": "string"
+   },
+   "telegram_chat_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Telegram Chat Id"
+   },
+   "travel_to_station_min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Travel To Station Min"
+   },
+   "outbound_run_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Outbound Run Id"
+   },
+   "walk_min": {
+    "default": 10.0,
+    "title": "Walk Min",
+    "type": "number"
+   },
+   "session": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Session"
+   }
+  },
+  "required": [
+   "run_id",
+   "station"
+  ],
+  "title": "SubscriptionRequest",
+  "type": "object"
+ },
+ "Subscription": {
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "kind": {
+    "default": "eta_change",
+    "enum": [
+     "eta_change",
+     "connection_risk",
+     "leave_by"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "threshold_min": {
+    "default": 10.0,
+    "title": "Threshold Min",
+    "type": "number"
+   },
+   "channel": {
+    "default": "in_app",
+    "enum": [
+     "in_app",
+     "telegram"
+    ],
+    "title": "Channel",
+    "type": "string"
+   },
+   "telegram_chat_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Telegram Chat Id"
+   },
+   "travel_to_station_min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Travel To Station Min"
+   },
+   "outbound_run_id": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Outbound Run Id"
+   },
+   "walk_min": {
+    "default": 10.0,
+    "title": "Walk Min",
+    "type": "number"
+   },
+   "session": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Session"
+   },
+   "sub_id": {
+    "title": "Sub Id",
+    "type": "string"
+   },
+   "created_at": {
+    "format": "date-time",
+    "title": "Created At",
+    "type": "string"
+   },
+   "expires_at": {
+    "format": "date-time",
+    "title": "Expires At",
+    "type": "string"
+   },
+   "state": {
+    "default": "idle",
+    "enum": [
+     "idle",
+     "pending",
+     "cooldown",
+     "expired"
+    ],
+    "title": "State",
+    "type": "string"
+   },
+   "last_sent_eta": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Last Sent Eta"
+   }
+  },
+  "required": [
+   "run_id",
+   "station",
+   "sub_id",
+   "created_at",
+   "expires_at"
+  ],
+  "title": "Subscription",
+  "type": "object"
+ },
+ "AlertEvent": {
+  "properties": {
+   "alert_id": {
+    "title": "Alert Id",
+    "type": "string"
+   },
+   "sub_id": {
+    "title": "Sub Id",
+    "type": "string"
+   },
+   "at": {
+    "format": "date-time",
+    "title": "At",
+    "type": "string"
+   },
+   "kind": {
+    "enum": [
+     "eta_change",
+     "connection_risk",
+     "leave_by"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "title": {
+    "title": "Title",
+    "type": "string"
+   },
+   "body": {
+    "title": "Body",
+    "type": "string"
+   },
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "channel": {
+    "title": "Channel",
+    "type": "string"
+   },
+   "delivered": {
+    "title": "Delivered",
+    "type": "boolean"
+   },
+   "unsubscribe_url": {
+    "title": "Unsubscribe Url",
+    "type": "string"
+   }
+  },
+  "required": [
+   "alert_id",
+   "sub_id",
+   "at",
+   "kind",
+   "title",
+   "body",
+   "run_id",
+   "station",
+   "channel",
+   "delivered",
+   "unsubscribe_url"
+  ],
+  "title": "AlertEvent",
+  "type": "object"
+ },
+ "ChatRequest": {
+  "$defs": {
+   "ChatMessage": {
+    "properties": {
+     "role": {
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "content": {
+      "title": "Content",
+      "type": "string"
+     }
+    },
+    "required": [
+     "role",
+     "content"
+    ],
+    "title": "ChatMessage",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "messages": {
+    "items": {
+     "$ref": "#/$defs/ChatMessage"
+    },
+    "title": "Messages",
+    "type": "array"
+   },
+   "session": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Session"
+   },
+   "at": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "At"
+   }
+  },
+  "required": [
+   "messages"
+  ],
+  "title": "ChatRequest",
+  "type": "object"
+ },
+ "ChatResponse": {
+  "$defs": {
+   "ToolCall": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "input": {
+      "additionalProperties": true,
+      "title": "Input",
+      "type": "object"
+     },
+     "output_summary": {
+      "title": "Output Summary",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "input",
+     "output_summary"
+    ],
+    "title": "ToolCall",
+    "type": "object"
+   }
+  },
+  "properties": {
+   "reply": {
+    "title": "Reply",
+    "type": "string"
+   },
+   "tool_calls": {
+    "items": {
+     "$ref": "#/$defs/ToolCall"
+    },
+    "title": "Tool Calls",
+    "type": "array"
+   },
+   "model": {
+    "title": "Model",
+    "type": "string"
+   },
+   "as_of": {
+    "format": "date-time",
+    "title": "As Of",
+    "type": "string"
+   }
+  },
+  "required": [
+   "reply",
+   "model",
+   "as_of"
+  ],
+  "title": "ChatResponse",
+  "type": "object"
+ },
+ "CrowdReportRequest": {
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "kind": {
+    "default": "stopped",
+    "enum": [
+     "stopped",
+     "moving_slowly",
+     "crowded",
+     "other"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "near_station": {
+    "title": "Near Station",
+    "type": "string"
+   },
+   "note": {
+    "anyOf": [
+     {
+      "maxLength": 140,
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Note"
+   },
+   "reporter": {
+    "title": "Reporter",
+    "type": "string"
+   },
+   "at": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "At"
+   }
+  },
+  "required": [
+   "run_id",
+   "near_station",
+   "reporter"
+  ],
+  "title": "CrowdReportRequest",
+  "type": "object"
+ },
+ "CrowdReport": {
+  "properties": {
+   "report_id": {
+    "title": "Report Id",
+    "type": "string"
+   },
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "kind": {
+    "title": "Kind",
+    "type": "string"
+   },
+   "near_station": {
+    "title": "Near Station",
+    "type": "string"
+   },
+   "reported_at": {
+    "format": "date-time",
+    "title": "Reported At",
+    "type": "string"
+   },
+   "status": {
+    "enum": [
+     "unverified",
+     "corroborated",
+     "rejected"
+    ],
+    "title": "Status",
+    "type": "string"
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Reason"
+   },
+   "n_reporters": {
+    "default": 1,
+    "title": "N Reporters",
+    "type": "integer"
+   }
+  },
+  "required": [
+   "report_id",
+   "run_id",
+   "kind",
+   "near_station",
+   "reported_at",
+   "status"
+  ],
+  "title": "CrowdReport",
+  "type": "object"
+ },
+ "HandoffRequest": {
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "kind": {
+    "enum": [
+     "cab",
+     "food"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "at": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "At"
+   }
+  },
+  "required": [
+   "run_id",
+   "station",
+   "kind"
+  ],
+  "title": "HandoffRequest",
+  "type": "object"
+ },
+ "HandoffView": {
+  "properties": {
+   "kind": {
+    "enum": [
+     "cab",
+     "food"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "suggested_time": {
+    "format": "date-time",
+    "title": "Suggested Time",
+    "type": "string"
+   },
+   "window": {
+    "anyOf": [
+     {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "format": "date-time",
+        "type": "string"
+       }
+      ],
+      "type": "array"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Window"
+   },
+   "deep_link": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Deep Link"
+   },
+   "simulated_webhook": {
+    "anyOf": [
+     {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Simulated Webhook"
+   },
+   "simulated": {
+    "default": true,
+    "title": "Simulated",
+    "type": "boolean"
+   },
+   "note": {
+    "title": "Note",
+    "type": "string"
+   }
+  },
+  "required": [
+   "kind",
+   "station",
+   "suggested_time",
+   "window",
+   "deep_link",
+   "simulated_webhook",
+   "note"
+  ],
+  "title": "HandoffView",
+  "type": "object"
+ }
+}

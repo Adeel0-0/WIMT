@@ -1,0 +1,11 @@
+# Sundays 08:00 IST (after the daily run).
+[Unit]
+Description=Run the Rail ETA weekly retrain
+
+[Timer]
+OnCalendar=Sun *-*-* 08:00:00 Asia/Kolkata
+Persistent=true
+Unit=tle-retrain.service
+
+[Install]
+WantedBy=timers.target

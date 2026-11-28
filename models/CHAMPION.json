@@ -1,0 +1,11 @@
+{
+  "model_dir": "models/lgbm_q_v2",
+  "promoted_at": "2026-11-27T07:13:29+00:00",
+  "evidence": {
+    "note": "initial pointer (C25): lgbm_q_v2 chosen in Phase 2; see reports/scoreboard_v2.md and reports/lag_stress_v2.md",
+    "test": ["2026-11-14", "2026-11-23"],
+    "test_mae": {"lgbm_q": 8.830, "carry_forward": 13.985},
+    "coverage_80": 0.797
+  },
+  "history": []
+}

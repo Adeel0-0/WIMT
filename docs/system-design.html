@@ -1,0 +1,648 @@
+<title>Rail ETA System Design</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: engineering spec — sticky contents rail on the left, one reading column, wide figures scroll in place. Signal-aspect colours carry state only. */
+:root{
+  --bg:#f6f7fa; --surface:#ffffff; --fg:#151a24; --muted:#586174; --line:#d9dde6;
+  --accent:#1f4fa3; --accent-soft:#e6edf9;
+  --ok:#177245; --warn:#a8620a; --bad:#b3261e; --dim:#6b7280;
+  --code-bg:#eef1f6;
+  --f-display:"Archivo","Segoe UI",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f131b; --surface:#161b25; --fg:#e7eaf0; --muted:#9aa3b5; --line:#2a3242;
+  --accent:#8fb0ff; --accent-soft:#1c2740; --ok:#4cc38a; --warn:#f0a948; --bad:#ff7a70; --dim:#8b93a3;
+  --code-bg:#1b2130; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f131b; --surface:#161b25; --fg:#e7eaf0; --muted:#9aa3b5; --line:#2a3242;
+  --accent:#8fb0ff; --accent-soft:#1c2740; --ok:#4cc38a; --warn:#f0a948; --bad:#ff7a70; --dim:#8b93a3;
+  --code-bg:#1b2130; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:400 15.5px/1.62 var(--f-body)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:40px 80px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:grid;grid-template-columns:210px minmax(0,1fr);gap:48px}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:13px}
+nav.toc b{display:block;font:700 11px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:t}
+nav.toc li{counter-increment:t}
+nav.toc a{color:var(--muted);text-decoration:none}
+nav.toc a::before{content:counter(t,decimal-leading-zero) "  ";font-family:var(--f-mono);font-size:11px;color:var(--accent)}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--fg)}
+main{min-width:0;max-width:820px}
+header.doc{display:grid;gap:12px;padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.eyebrow{font:600 12px/1 var(--f-mono);letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+h1{font:800 clamp(30px,4.4vw,44px)/1.08 var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+.lede{color:var(--muted);font-size:17px;margin:0;max-width:64ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font:400 12.5px/1.4 var(--f-mono);color:var(--muted)}
+section{padding-top:36px;display:grid;gap:14px}
+h2{font:700 24px/1.2 var(--f-display);margin:0;text-wrap:balance;scroll-margin-top:24px}
+h2 .n{font:600 13px/1 var(--f-mono);color:var(--accent);margin-right:10px;vertical-align:4px}
+h3{font:700 16.5px/1.3 var(--f-display);margin:10px 0 0}
+p{margin:0;max-width:68ch}
+ul.tight{margin:0;padding-left:20px;display:grid;gap:4px;max-width:68ch}
+a{color:var(--accent)}
+code{font:400 .88em var(--f-mono);background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre{margin:0;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font:400 12.8px/1.55 var(--f-mono);tab-size:4}
+pre code{background:none;padding:0;font-size:inherit}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.8px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font:600 11.5px/1.3 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+figure{margin:6px 0 0;display:grid;gap:10px}
+.fig{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.fig svg{display:block;max-width:100%;height:auto;min-width:640px;color:var(--fg)}
+figcaption{font-size:13.5px;color:var(--muted);max-width:70ch}
+.callout{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;max-width:70ch}
+.callout p+p{margin-top:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:grid;gap:6px;min-width:0}
+.card h4{margin:0;font:700 14.5px/1.3 var(--f-display)}
+.card p{font-size:14px;color:var(--muted)}
+.pill{display:inline-block;font:600 11px/1 var(--f-mono);padding:4px 7px;border-radius:999px;border:1px solid currentColor;letter-spacing:.03em}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .dim{color:var(--dim)}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);gap:24px} nav.toc{position:static}
+  nav.toc ol{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <b>Contents</b>
+  <ol>
+    <li><a href="#goals">Requirements</a></li>
+    <li><a href="#better">What changed</a></li>
+    <li><a href="#capacity">Capacity</a></li>
+    <li><a href="#hld">High-level design</a></li>
+    <li><a href="#clock">Live = replay</a></li>
+    <li><a href="#model">Data model</a></li>
+    <li><a href="#storage">Storage layout</a></li>
+    <li><a href="#modules">Modules</a></li>
+    <li><a href="#algo">Core algorithms</a></li>
+    <li><a href="#fresh">Freshness ladder</a></li>
+    <li><a href="#rider">Rider services</a></li>
+    <li><a href="#api">API contract</a></li>
+    <li><a href="#ml">ML lifecycle</a></li>
+    <li><a href="#deploy">Deployment</a></li>
+    <li><a href="#reliab">Reliability</a></li>
+    <li><a href="#privacy">Security &amp; privacy</a></li>
+    <li><a href="#tradeoffs">Trade-offs</a></li>
+    <li><a href="#revisit">Revisit later</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="doc">
+  <span class="eyebrow">System design · HLD + LLD · v1.0</span>
+  <h1>Rail ETA: a stop-level arrival forecaster for Indian Railways</h1>
+  <p class="lede">An ETA that changes as new evidence arrives, a calibrated arrival window, and a public record of every forecast it made. It is India-only and runs on free infrastructure until a live feed is approved.</p>
+  <div class="meta"><span>26 Nov 2026</span><span>Pilot corridor: VSKP – RJY – BZA – OGL – NLR – MAS</span><span>Times shown in IST, stored in UTC</span></div>
+</header>
+
+<section id="goals">
+  <h2><span class="n">01</span>Requirements</h2>
+  <h3>Functional</h3>
+  <ul class="tight">
+    <li>For a running train, predict actual arrival (and departure) at every upcoming stop, with a median and an 80% window.</li>
+    <li>Revise the prediction each time a credible observation arrives. Show what changed and why.</li>
+    <li>Show how old the evidence is. When it goes stale, step down to a simpler forecast instead of quietly guessing.</li>
+    <li>Replay any past day exactly as the system saw it at each moment.</li>
+    <li>Assess connections (inbound arrival vs outbound departure at a hub), send proactive alerts, answer chat questions, and hand off to cab and food partners.</li>
+    <li>Publish a scoreboard comparing the model against carry-forward on held-out days.</li>
+  </ul>
+  <h3>Non-functional</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Property</th><th>Target</th><th>Why this number</th></tr></thead>
+    <tbody>
+      <tr><td>Forecast freshness</td><td>New ETA within 60 s of the observation landing</td><td>Riders compare against NTES. A slow update looks wrong.</td></tr>
+      <tr><td>API latency</td><td>p95 &lt; 150 ms for reads</td><td>Reads come from a precomputed latest-forecast table, not run-time inference.</td></tr>
+      <tr><td>Accuracy gate</td><td>Beat carry-forward MAE at 15–60 min lead on held-out days</td><td>The only honest bar. Anything that doesn't clear it stays off.</td></tr>
+      <tr><td>Calibration</td><td>Empirical coverage of the 80% window within 75–85%</td><td>A window that covers 60% is a broken promise.</td></tr>
+      <tr><td>Availability</td><td>99% for the API; collection tolerates provider outages</td><td>Student budget. Losing collection days costs more than API downtime.</td></tr>
+      <tr><td>Cost</td><td>₹0 until a live feed exists, then about ₹500/month</td><td>Constraint set by the team.</td></tr>
+      <tr><td>Reproducibility</td><td>Any reported metric rebuilds from one command and a pinned data version</td><td>Judges audit numbers.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Constraints</h3>
+  <p>Small team, no local GPU, Indian data only, and no scraping without permission. Today's data is next-day stop events (pjay-in daily feed) plus archives. A minute-level live feed (RailRadar or CRIS) is pending approval, so the design must run in both modes without code changes.</p>
+</section>
+
+<section id="better">
+  <h2><span class="n">02</span>What this design improves on the original plan</h2>
+  <div class="grid2">
+    <div class="card"><h4>One event log, everything derived</h4><p>Every source writes append-only events. State, features, forecasts and scores are rebuilt from the log, so replay, backfill and bug fixes never need special code paths.</p></div>
+    <div class="card"><h4>Live and replay share one clock</h4><p>A single <code>Clock</code> interface drives both modes. The demo replays a past day with the same code that runs live, so the demo can't diverge from production.</p></div>
+    <div class="card"><h4>Forecast ledger as the source of trust</h4><p>Each forecast is written before its actual exists and never edited. The scoreboard is computed from this ledger, which makes the accuracy claim checkable.</p></div>
+    <div class="card"><h4>Degradation ladder</h4><p>A freshness state machine picks the model, a widened window, carry-forward, or "ETA unavailable". Stale data changes what's shown instead of silently drifting.</p></div>
+    <div class="card"><h4>Champion and shadow models</h4><p>LightGBM serves. The GNN runs in shadow on the same cases and is promoted only when the ledger shows it wins.</p></div>
+    <div class="card"><h4>Agent limited to tools</h4><p>The chat assistant can only call structured functions. It cannot invent a platform, a probability or a hold guarantee.</p></div>
+  </div>
+</section>
+
+<section id="capacity">
+  <h2><span class="n">03</span>Capacity estimates</h2>
+  <p>All-India figures are order-of-magnitude, sized from the pjay-in feed (about 1.6 MB of Parquet a day). The pilot corridor is roughly 1–2% of this.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Quantity</th><th>All-India (long distance)</th><th>Pilot corridor</th></tr></thead>
+    <tbody>
+      <tr><td>Train runs per day</td><td>~3,500</td><td>~60</td></tr>
+      <tr><td>Stop events per day</td><td>~80,000</td><td>~1,200</td></tr>
+      <tr><td>Active runs at peak</td><td>~2,500</td><td>~40</td></tr>
+      <tr><td>Forecast rows (every 5 min × next 10 stops)</td><td>~300k/hour ≈ 85/s</td><td>~5k/hour</td></tr>
+      <tr><td>Ledger growth</td><td>~7M rows/day ≈ 100 MB Parquet</td><td>~2 MB/day</td></tr>
+      <tr><td>Live polling (one call per run per min)</td><td>150k calls/hour, so batch or stream only</td><td>2,400 calls/hour</td></tr>
+    </tbody>
+  </table></div>
+  <p>Compute is small. One 4-core VM handles all-India feature building and LightGBM inference. The real limits are provider quota and storage of the ledger, which is why the ledger is partitioned by day and corridor and older partitions are compacted.</p>
+</section>
+
+<section id="hld">
+  <h2><span class="n">04</span>High-level design</h2>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 1000 500" role="img" aria-label="Every source writes into one append-only event lake. The run state engine and feature builder read from the lake, models produce forecasts that are calibrated and written to a ledger, and the API, connection engine, alert engine and agent serve clients from the ledger. Actuals are joined to forecasts only later by the evaluator.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+      </defs>
+      <g font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="12" fill="currentColor">
+        <!-- column headers -->
+        <g font-size="10.5" font-weight="600" letter-spacing="1.2" opacity=".65">
+          <text x="96" y="18" text-anchor="middle">SOURCES</text>
+          <text x="301" y="18" text-anchor="middle">INGEST</text>
+          <text x="531" y="18" text-anchor="middle">CORE</text>
+          <text x="756" y="18" text-anchor="middle">SERVING</text>
+          <text x="931" y="18" text-anchor="middle">CLIENTS</text>
+        </g>
+        <!-- sources -->
+        <g fill="none" stroke="currentColor" stroke-opacity=".55">
+          <rect x="16" y="30" width="160" height="44" rx="6"/>
+          <rect x="16" y="90" width="160" height="44" rx="6"/>
+          <rect x="16" y="150" width="160" height="44" rx="6"/>
+          <rect x="16" y="210" width="160" height="44" rx="6"/>
+          <rect x="16" y="270" width="160" height="44" rx="6" stroke-dasharray="5 4"/>
+          <rect x="16" y="330" width="160" height="44" rx="6" stroke-dasharray="5 4"/>
+        </g>
+        <text x="96" y="49" text-anchor="middle" font-weight="600">pjay-in daily (NTES)</text><text x="96" y="65" text-anchor="middle" opacity=".7" font-size="11">next-day stop events</text>
+        <text x="96" y="109" text-anchor="middle" font-weight="600">Archives</text><text x="96" y="125" text-anchor="middle" opacity=".7" font-size="11">IIT KGP · pjay 2025 · yadav</text>
+        <text x="96" y="169" text-anchor="middle" font-weight="600">Static network</text><text x="96" y="185" text-anchor="middle" opacity=".7" font-size="11">datameet · OSM</text>
+        <text x="96" y="229" text-anchor="middle" font-weight="600">Weather</text><text x="96" y="245" text-anchor="middle" opacity=".7" font-size="11">METAR · Open-Meteo · IMD</text>
+        <text x="96" y="289" text-anchor="middle" font-weight="600">Live API (gated)</text><text x="96" y="305" text-anchor="middle" opacity=".7" font-size="11">RailRadar · CRIS</text>
+        <text x="96" y="349" text-anchor="middle" font-weight="600">Crowd reports</text><text x="96" y="365" text-anchor="middle" opacity=".7" font-size="11">quarantined</text>
+        <!-- bus -->
+        <g stroke="currentColor" stroke-opacity=".55" fill="none">
+          <line x1="176" y1="52" x2="200" y2="52"/><line x1="176" y1="112" x2="200" y2="112"/>
+          <line x1="176" y1="172" x2="200" y2="172"/><line x1="176" y1="232" x2="200" y2="232"/>
+          <line x1="176" y1="292" x2="200" y2="292"/><line x1="176" y1="352" x2="200" y2="352"/>
+          <line x1="200" y1="52" x2="200" y2="352"/>
+          <line x1="200" y1="195" x2="224" y2="195" marker-end="url(#ar)"/>
+        </g>
+        <!-- ingest -->
+        <rect x="226" y="120" width="150" height="150" rx="8" fill="none" stroke="currentColor"/>
+        <text x="301" y="176" text-anchor="middle" font-weight="600">Adapters</text>
+        <text x="301" y="194" text-anchor="middle" font-size="11" opacity=".75">normalise · validate</text>
+        <text x="301" y="210" text-anchor="middle" font-size="11" opacity=".75">dedupe · stamp times</text>
+        <line x1="301" y1="270" x2="301" y2="328" stroke="currentColor" marker-end="url(#ar)"/>
+        <text x="309" y="303" font-size="11" opacity=".75">append</text>
+        <rect x="226" y="330" width="150" height="60" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+        <text x="301" y="356" text-anchor="middle" font-weight="700">Event lake</text>
+        <text x="301" y="373" text-anchor="middle" font-size="11" opacity=".8">Parquet · append-only</text>
+        <!-- lake to core -->
+        <g stroke="currentColor" fill="none" stroke-opacity=".8">
+          <polyline points="376,360 406,360 406,55 434,55" marker-end="url(#ar)"/>
+          <line x1="406" y1="135" x2="434" y2="135" marker-end="url(#ar)"/>
+          <polyline points="301,390 301,455 434,455" marker-end="url(#ar)"/>
+        </g>
+        <text x="412" y="250" font-size="11" opacity=".75" transform="rotate(-90 412 250)" text-anchor="middle">as-of reads · log tail</text>
+        <text x="312" y="448" font-size="11" opacity=".75">actuals, joined later</text>
+        <!-- core -->
+        <g fill="none" stroke="currentColor">
+          <rect x="436" y="30" width="190" height="50" rx="6"/>
+          <rect x="436" y="110" width="190" height="50" rx="6"/>
+          <rect x="436" y="190" width="190" height="50" rx="6"/>
+          <rect x="436" y="270" width="190" height="50" rx="6"/>
+          <rect x="436" y="430" width="190" height="50" rx="6"/>
+        </g>
+        <rect x="436" y="350" width="190" height="50" rx="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+        <text x="531" y="52" text-anchor="middle" font-weight="600">Run state engine</text><text x="531" y="68" text-anchor="middle" font-size="11" opacity=".75">position · delay · freshness</text>
+        <text x="531" y="132" text-anchor="middle" font-weight="600">Point-in-time features</text><text x="531" y="148" text-anchor="middle" font-size="11" opacity=".75">own train + corridor + weather</text>
+        <text x="531" y="212" text-anchor="middle" font-weight="600">Models</text><text x="531" y="228" text-anchor="middle" font-size="11" opacity=".75">baselines · LGBM-Q · GNN shadow</text>
+        <text x="531" y="292" text-anchor="middle" font-weight="600">Calibrate + order</text><text x="531" y="308" text-anchor="middle" font-size="11" opacity=".75">conformal · monotone stops</text>
+        <text x="531" y="372" text-anchor="middle" font-weight="700">Forecast ledger</text><text x="531" y="388" text-anchor="middle" font-size="11" opacity=".8">write-once</text>
+        <text x="531" y="452" text-anchor="middle" font-weight="600">Evaluator</text><text x="531" y="468" text-anchor="middle" font-size="11" opacity=".75">scoreboard · drift</text>
+        <g stroke="currentColor">
+          <line x1="531" y1="80" x2="531" y2="108" marker-end="url(#ar)"/>
+          <line x1="531" y1="160" x2="531" y2="188" marker-end="url(#ar)"/>
+          <line x1="531" y1="240" x2="531" y2="268" marker-end="url(#ar)"/>
+          <line x1="531" y1="320" x2="531" y2="348" marker-end="url(#ar)"/>
+          <line x1="531" y1="400" x2="531" y2="428" marker-end="url(#ar)"/>
+        </g>
+        <!-- serving -->
+        <g fill="none" stroke="currentColor">
+          <rect x="676" y="190" width="160" height="50" rx="6"/>
+          <rect x="676" y="270" width="160" height="50" rx="6"/>
+          <rect x="676" y="350" width="160" height="50" rx="6"/>
+          <rect x="676" y="430" width="160" height="50" rx="6"/>
+        </g>
+        <text x="756" y="212" text-anchor="middle" font-weight="600">Alert engine</text><text x="756" y="228" text-anchor="middle" font-size="11" opacity=".75">hysteresis · dedupe</text>
+        <text x="756" y="292" text-anchor="middle" font-weight="600">Connection engine</text><text x="756" y="308" text-anchor="middle" font-size="11" opacity=".75">margin · backups</text>
+        <text x="756" y="372" text-anchor="middle" font-weight="600">ETA API</text><text x="756" y="388" text-anchor="middle" font-size="11" opacity=".75">REST + SSE</text>
+        <text x="756" y="452" text-anchor="middle" font-weight="600">Agent</text><text x="756" y="468" text-anchor="middle" font-size="11" opacity=".75">Claude, tools only</text>
+        <g stroke="currentColor">
+          <line x1="626" y1="375" x2="674" y2="375" marker-end="url(#ar)"/>
+          <line x1="756" y1="350" x2="756" y2="322" marker-end="url(#ar)"/>
+          <line x1="756" y1="270" x2="756" y2="242" marker-end="url(#ar)"/>
+          <line x1="756" y1="430" x2="756" y2="402" marker-end="url(#ar)"/>
+        </g>
+        <text x="650" y="368" text-anchor="middle" font-size="11" opacity=".75">latest</text>
+        <text x="764" y="340" font-size="11" opacity=".75">ETA pair</text>
+        <text x="764" y="260" font-size="11" opacity=".75">risk change</text>
+        <text x="764" y="420" font-size="11" opacity=".75">tool calls</text>
+        <!-- clients -->
+        <g fill="none" stroke="currentColor" stroke-opacity=".55">
+          <rect x="876" y="190" width="110" height="50" rx="6"/>
+          <rect x="876" y="270" width="110" height="50" rx="6"/>
+          <rect x="876" y="350" width="110" height="50" rx="6"/>
+          <rect x="876" y="430" width="110" height="50" rx="6"/>
+        </g>
+        <text x="931" y="219" text-anchor="middle" font-weight="600">Telegram</text>
+        <text x="931" y="299" text-anchor="middle" font-weight="600">Cab / food</text>
+        <text x="931" y="372" text-anchor="middle" font-weight="600">Web app</text><text x="931" y="388" text-anchor="middle" font-size="11" opacity=".75">timeline · map</text>
+        <text x="931" y="459" text-anchor="middle" font-weight="600">Chat / voice</text>
+        <g stroke="currentColor" stroke-opacity=".8">
+          <line x1="836" y1="215" x2="874" y2="215" marker-end="url(#ar)"/>
+          <line x1="836" y1="295" x2="874" y2="295" marker-end="url(#ar)"/>
+          <line x1="836" y1="375" x2="874" y2="375" marker-end="url(#ar)"/>
+          <line x1="874" y1="455" x2="838" y2="455" marker-end="url(#ar)"/>
+        </g>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Every source goes into one append-only event lake (highlighted). Nothing downstream reads a provider directly, so live, replay and backfill all follow the same path. Actuals reach the evaluator only after forecasts are in the ledger.</figcaption>
+  </figure>
+
+  <div class="tbl"><table>
+    <thead><tr><th>Component</th><th>Owns</th><th>Doesn't do</th></tr></thead>
+    <tbody>
+      <tr><td>Adapters</td><td>Fetching, schema mapping, validation, dedupe, the three timestamps</td><td>Interpret delays or compute features</td></tr>
+      <tr><td>Event lake</td><td>Immutable history of schedules, observations, exceptions, actuals</td><td>Updates in place. A correction is a new event.</td></tr>
+      <tr><td>Run state engine</td><td>Per-run state as of time t: last stop, current delay, evidence age, status</td><td>Predict anything</td></tr>
+      <tr><td>Feature builder</td><td>One Polars expression set used by both training and serving</td><td>Read data newer than issue time</td></tr>
+      <tr><td>Models</td><td>Residual quantiles per (run, target stop, issue time)</td><td>Decide what to show when data is stale</td></tr>
+      <tr><td>Calibrate + order</td><td>Conformal widening per stratum, monotone stop times</td><td>Change the median except to keep stop times in order</td></tr>
+      <tr><td>Forecast ledger</td><td>Write-once record of every issued forecast</td><td>Hold actuals</td></tr>
+      <tr><td>Evaluator</td><td>Joins actuals after the fact; scoreboard, drift monitors</td><td>Feed results back into live forecasts</td></tr>
+      <tr><td>Serving layer</td><td>Reads latest forecasts, assesses connections, sends alerts, answers chat</td><td>Run model inference on request</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="clock">
+  <h2><span class="n">05</span>Live and replay share one clock</h2>
+  <p>Every component asks a <code>Clock</code> for "now" and asks the lake for "events available at or before now". In live mode the clock is wall time and the lake tail grows. In replay mode the clock is a cursor over a past day, moving at 1× to 600× speed. The demo's replay slider simply moves that cursor.</p>
+  <pre><code>class Clock(Protocol):
+    def now(self) -&gt; datetime: ...                       # UTC
+
+class WallClock:      now = lambda self: datetime.now(UTC)
+class ReplayClock:    # cursor over a past window, speed-controlled
+    def __init__(self, start: datetime, speed: float = 60.0): ...
+    def seek(self, t: datetime) -&gt; None: ...            # slider
+    def now(self) -&gt; datetime: ...</code></pre>
+  <p>Because the pjay-in feed lands the day after a run, live mode today is "next-day live": the pipeline runs end to end but forecasts are only replayable. When a minute-level feed is approved, only the adapter changes.</p>
+</section>
+
+<section id="model">
+  <h2><span class="n">06</span>Data model</h2>
+  <p>Keys: <code>run_id = "{train_no}:{origin_date}"</code> (for example <code>12728:2026-11-24</code>). A stop is <code>(run_id, seq)</code>, with the station code as an attribute, because loop routes repeat stations.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Table</th><th>Columns</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>schedule_rev</code></td><td>run_id, route_ver, tt_ver, seq, station, sched_arr, sched_dep, day_offset, stop_kind, published_at, available_at</td><td>stop_kind: origin / passenger / technical / pass / terminus</td></tr>
+      <tr><td><code>observation</code></td><td>obs_id, source, source_rev, run_id, seq, event (ARR/DEP/PASS/POS), occurred_at, available_at, ingested_at, reported (bool), quality (0–1), lat, lon, platform</td><td>The three timestamps drive every as-of query</td></tr>
+      <tr><td><code>exception</code></td><td>run_id, kind (cancel / part-cancel / divert / reschedule / skip), from_seq, to_seq, new_route_ver, available_at, source</td><td>Overrides the schedule</td></tr>
+      <tr><td><code>actual</code></td><td>run_id, seq, act_arr, act_dep, reported, source, known_at, superseded_by</td><td>The scoring label. Only reported times count.</td></tr>
+      <tr><td><code>forecast</code></td><td>fc_id, issued_at, run_id, target_seq, horizon_min, tier, model_ver, sched, cf_eta, q10, q50, q90, freshness, evidence_at, reasons[]</td><td>Ledger. Written once, never updated.</td></tr>
+      <tr><td><code>station</code></td><td>code, name, lat, lon, zone, division, src, valid_from</td><td>Merged from datameet, OSM and IIT KGP</td></tr>
+      <tr><td><code>edge</code></td><td>from_code, to_code, km, line_kind, n_trains, src</td><td>Directed corridor graph</td></tr>
+      <tr><td><code>weather_obs</code></td><td>site, valid_at, available_at, vis_m, fog_code, rh, src</td><td>Joined to the segment being traversed</td></tr>
+      <tr><td><code>crowd_report</code></td><td>rep_id, run_id, near_station, lat, lon, kind, reported_at, reporter_hash, status</td><td>Never becomes an actual</td></tr>
+      <tr><td><code>subscription</code></td><td>sub_id, channel, chat_id_hash, run_id, station, rule, expires_at, last_sent_eta, state</td><td>Alert hysteresis lives here</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="storage">
+  <h2><span class="n">07</span>Storage layout</h2>
+  <p>Parquet partitioned by service date, queried with DuckDB. Hot serving state lives in SQLite (v0) or Postgres (v1). Partitions are immutable once a day closes; a reprocess writes a new <code>v=</code> version and the manifest points to it.</p>
+<pre><code>lake/
+  raw/{source}/fetched={date}/...          # byte-for-byte copies + manifest.json
+  events/
+    schedule_rev/  service_date=YYYY-MM-DD/part-*.parquet
+    observation/   service_date=.../source=.../part-*.parquet
+    exception/     service_date=.../
+    actual/        service_date=.../
+  ref/  station/v=3/  edge/v=3/  route/v=3/
+  features/ v={feat_ver}/ service_date=.../
+  ledger/   service_date=.../corridor=.../model={ver}/
+  eval/     run={eval_id}/ metrics.parquet  report.html
+models/  {name}/{ver}/ model.txt  calib.json  card.json  features.json
+serving.db                                  # latest forecasts, subscriptions</code></pre>
+</section>
+
+<section id="modules">
+  <h2><span class="n">08</span>Modules and interfaces</h2>
+<pre><code>tle/
+  core/      clock.py  ids.py  timeutil.py  config.py
+  ingest/    base.py  pjay.py  iitkgp.py  yadav.py  datameet.py  osm.py
+             metar.py  openmeteo.py  railradar.py  crowd.py  validate.py
+  lake/      writer.py  reader.py  manifest.py
+  state/     run_state.py  freshness.py
+  features/  own_train.py  corridor.py  weather.py  build.py
+  models/    baselines.py  lgbm_q.py  gnn/  calibrate.py  order.py  registry.py
+  forecast/  issuer.py  ladder.py  ledger.py
+  eval/      join.py  metrics.py  report.py
+  network/   graph.py  propagate.py
+  rider/     connection.py  alerts.py  agent_tools.py  handoff.py
+  api/       app.py  routes/  sse.py
+jobs/        sync_daily.py  backfill.py  train.py  evaluate.py  collector.py
+web/         React + Vite + MapLibre</code></pre>
+<pre><code>class SourceAdapter(Protocol):
+    name: str
+    def fetch(self, since: datetime | None) -&gt; Iterable[RawRecord]: ...
+    def to_events(self, raw: RawRecord) -&gt; list[Event]: ...   # pure, unit-testable
+
+class Forecaster(Protocol):
+    version: str
+    def predict(self, X: pl.DataFrame) -&gt; pl.DataFrame: ...   # cols q10,q50,q90 of residual
+
+class Calibrator(Protocol):
+    def widen(self, fc: pl.DataFrame) -&gt; pl.DataFrame: ...    # per stratum
+
+class Issuer:
+    def issue(self, clock: Clock, run_ids: list[str]) -&gt; list[Forecast]:
+        state = self.state.as_of(clock.now(), run_ids)
+        tier  = ladder.choose(state)                 # see 10
+        X     = features.build(state, clock.now())
+        fc    = order.monotone(calib.widen(model.predict(X)))
+        return ledger.append(fc, tier)</code></pre>
+</section>
+
+<section id="algo">
+  <h2><span class="n">09</span>Core algorithms</h2>
+
+  <h3>9.1 Point-in-time join</h3>
+  <p>A forecast issued at time t may use an observation only if <code>available_at ≤ t</code>. When did the train arrive? That's <code>occurred_at</code>. When could we know? That's <code>available_at</code>. Training rows use the same rule, so the model never learns from information the live system wouldn't have had.</p>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 720 200" role="img" aria-label="A forecast issued at 16:07 includes observation A, which occurred at 16:03 and was available at 16:04, but excludes observation B, which occurred at 16:05 and only became available at 16:09.">
+      <g font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="12" fill="currentColor">
+        <line x1="60" y1="165" x2="680" y2="165" stroke="currentColor" stroke-opacity=".5"/>
+        <g stroke="currentColor" stroke-opacity=".5">
+          <line x1="60" y1="161" x2="60" y2="169"/><line x1="163" y1="161" x2="163" y2="169"/><line x1="267" y1="161" x2="267" y2="169"/>
+          <line x1="370" y1="161" x2="370" y2="169"/><line x1="473" y1="161" x2="473" y2="169"/><line x1="577" y1="161" x2="577" y2="169"/><line x1="680" y1="161" x2="680" y2="169"/>
+        </g>
+        <g font-family="JetBrains Mono, monospace" font-size="11" opacity=".7" text-anchor="middle">
+          <text x="60" y="185">16:00</text><text x="163" y="185">16:02</text><text x="267" y="185">16:04</text><text x="370" y="185">16:06</text><text x="473" y="185">16:08</text><text x="577" y="185">16:10</text><text x="680" y="185">16:12</text>
+        </g>
+        <line x1="422" y1="28" x2="422" y2="160" stroke="var(--accent)" stroke-width="2"/>
+        <text x="422" y="20" text-anchor="middle" font-weight="700" fill="var(--accent)">issue t = 16:07</text>
+        <!-- A -->
+        <line x1="215" y1="70" x2="267" y2="70" stroke="var(--ok)" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="215" cy="70" r="5" fill="var(--ok)"/><rect x="262" y="65" width="10" height="10" fill="var(--ok)"/>
+        <text x="40" y="74" font-weight="600">Obs A</text>
+        <text x="282" y="74" fill="var(--ok)">ARR RJY · used</text>
+        <!-- B -->
+        <line x1="318" y1="120" x2="525" y2="120" stroke="var(--bad)" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+        <circle cx="318" cy="120" r="5" fill="var(--bad)"/><rect x="520" y="115" width="10" height="10" fill="var(--bad)"/>
+        <text x="40" y="124" font-weight="600">Obs B</text>
+        <text x="540" y="124" fill="var(--bad)">DEP RJY · hidden</text>
+        <g font-size="11" opacity=".75">
+          <circle cx="470" cy="46" r="4" fill="currentColor"/><text x="480" y="50">occurred_at</text>
+          <rect x="566" y="42" width="8" height="8" fill="currentColor"/><text x="580" y="50">available_at</text>
+        </g>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Obs B happened before the forecast but arrived after it, so the 16:07 forecast can't see it. Archives without receipt times get <code>available_at = occurred_at + assumed lag</code>, stress-tested at 0, 2, 5 and 10 minutes.</figcaption>
+  </figure>
+<pre><code>obs_known = obs.filter(pl.col("available_at") &lt;= t)
+latest = (obs_known.sort("available_at")
+          .group_by("run_id").agg(pl.all().last()))       # per-run latest evidence
+# training: polars join_asof on (run_id, available_at) against issue grid</code></pre>
+
+  <h3>9.2 Target: delay change, not arrival time</h3>
+  <p><code>r = (A_target − S_target) − d_last</code>. The model predicts r; the ETA is <code>S_target + d_last + r̂</code>. Carry-forward is the special case r̂ = 0, so the model only has to learn how much delay is recovered or added. One row per (issue time, target stop). Horizon and target-stop features let one model handle every stop.</p>
+
+  <h3>9.3 Features (v1)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Group</th><th>Features</th></tr></thead>
+    <tbody>
+      <tr><td>Own train</td><td>d_last, Δd over last 2 stops, dwell overrun, evidence age, stops remaining, km remaining, scheduled slack to target, historical recovery quantiles for this segment</td></tr>
+      <tr><td>Calendar</td><td>weekday, hour of day IST, festival-special flag, day offset of target</td></tr>
+      <tr><td>Service</td><td>train category (Rajdhani, Shatabdi, Superfast, Mail/Express, Passenger), zone, route id</td></tr>
+      <tr><td>Corridor (graph)</td><td>headway to the train ahead, its delay trend, trains seen on the next segment in 30 min, same vs opposite direction counts, junction load</td></tr>
+      <tr><td>Weather</td><td>visibility and fog code at the nearest METAR site to each remaining segment, valid at the expected pass time, with the forecast's issue time recorded</td></tr>
+      <tr><td>Missingness</td><td>explicit flags for every group that lacks evidence</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>9.4 Quantiles, stop order, calibration</h3>
+  <ul class="tight">
+    <li>LightGBM with <code>objective="quantile"</code>, α ∈ {0.1, 0.5, 0.9}. Then sort the three values per row so quantiles can't cross.</li>
+    <li>Stop order: for a run, make q50 non-decreasing along seq (cumulative max), and the same for q10 and q90.</li>
+    <li>Conformalised quantile regression on a later calibration block: the score is <code>max(q10 − y, y − q90)</code>, and the adjustment is the finite-sample quantile for each stratum (horizon bucket × freshness tier), with a pooled fallback when a stratum has fewer than 200 rows.</li>
+    <li>Calibrate the values that are displayed, after the ordering fix.</li>
+  </ul>
+
+  <h3>9.5 Delay propagation (event graph)</h3>
+  <p><code>T_j = max(B_j, max_i(T_i + m_ij))</code> over confirmed dependencies (same-train order, minimum running time, minimum dwell). Shared-section headway edges are added only where the corridor graph confirms a single line. It powers two things: the graph features above, and the "what if train X holds 15 min at BZA" scenario, which is always labelled hypothetical.</p>
+
+  <h3>9.6 Custom neural model (shadow)</h3>
+  <p>A GRU encodes this run's past stop events, a graph attention layer covers trains active on the corridor in the last 60 min, and one head predicts all K upcoming stops. The head outputs softplus increments and sums them, so stop times can't go backwards. It's trained with pinball loss on Kaggle's GPU, sees the same features and split as LightGBM, and its forecasts are logged to the ledger tagged <code>tier=shadow</code>.</p>
+</section>
+
+<section id="fresh">
+  <h2><span class="n">10</span>Freshness ladder</h2>
+  <p>The ETA a rider sees depends on how old the latest evidence is. Thresholds below are starting values, tuned per horizon from the calibration block.</p>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 900 190" role="img" aria-label="Four states in order: Fresh uses the model with a calibrated window; Aging after 15 minutes without evidence widens the window; Stale after 45 minutes falls back to carry-forward with a wide band; Dark after 120 minutes shows schedule only with ETA unavailable. Any credible new observation returns to Fresh.">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <g font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="12" fill="currentColor">
+        <rect x="20" y="30" width="190" height="72" rx="8" fill="none" stroke="var(--ok)" stroke-width="2"/>
+        <rect x="240" y="30" width="190" height="72" rx="8" fill="none" stroke="var(--warn)" stroke-width="2"/>
+        <rect x="460" y="30" width="190" height="72" rx="8" fill="none" stroke="var(--bad)" stroke-width="2"/>
+        <rect x="680" y="30" width="190" height="72" rx="8" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="115" y="56" text-anchor="middle" font-weight="700" fill="var(--ok)">FRESH</text>
+        <text x="115" y="74" text-anchor="middle" font-size="11">model q50</text><text x="115" y="90" text-anchor="middle" font-size="11">calibrated 80% window</text>
+        <text x="335" y="56" text-anchor="middle" font-weight="700" fill="var(--warn)">AGING</text>
+        <text x="335" y="74" text-anchor="middle" font-size="11">model q50</text><text x="335" y="90" text-anchor="middle" font-size="11">window widened by age</text>
+        <text x="555" y="56" text-anchor="middle" font-weight="700" fill="var(--bad)">STALE</text>
+        <text x="555" y="74" text-anchor="middle" font-size="11">carry-forward</text><text x="555" y="90" text-anchor="middle" font-size="11">"last seen at X"</text>
+        <text x="775" y="56" text-anchor="middle" font-weight="700" fill="var(--dim)">DARK</text>
+        <text x="775" y="74" text-anchor="middle" font-size="11">schedule only</text><text x="775" y="90" text-anchor="middle" font-size="11">ETA unavailable</text>
+        <g stroke="currentColor"><line x1="210" y1="66" x2="238" y2="66" marker-end="url(#ar2)"/><line x1="430" y1="66" x2="458" y2="66" marker-end="url(#ar2)"/><line x1="650" y1="66" x2="678" y2="66" marker-end="url(#ar2)"/></g>
+        <g font-family="JetBrains Mono, monospace" font-size="10.5" text-anchor="middle" opacity=".8">
+          <text x="224" y="22">&gt;15m</text><text x="444" y="22">&gt;45m</text><text x="664" y="22">&gt;120m</text>
+        </g>
+        <polyline points="775,102 775,150 115,150 115,106" fill="none" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#ar2)"/>
+        <text x="445" y="170" text-anchor="middle" font-size="11.5" fill="var(--ok)">credible new observation, from any state</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Each step down is visible to the rider as a badge. A separate <code>OVERDUE</code> flag marks a stop whose predicted time has passed with no arrival; the ETA then holds as "awaiting confirmation" instead of sliding forward every minute.</figcaption>
+  </figure>
+<pre><code>def choose(state: RunState, now: datetime) -&gt; Tier:
+    if state.status in {"cancelled", "diverted"}: return Tier.EXCEPTION
+    age = (now - state.evidence_at).total_seconds() / 60
+    if age &lt;= AGING_MIN:  return Tier.FRESH
+    if age &lt;= STALE_MIN:  return Tier.AGING
+    if age &lt;= DARK_MIN:   return Tier.STALE
+    return Tier.DARK
+
+def overdue_policy(fc, now) -&gt; Forecast:
+    # YOU WRITE THIS (5–10 lines): what an ETA does once its time passes with no arrival.
+    ...</code></pre>
+</section>
+
+<section id="rider">
+  <h2><span class="n">11</span>Rider services</h2>
+  <h3>Connection engine</h3>
+  <p>The transfer works if <code>D_out − A_in − W ≥ 0</code>, where W is walking and boarding time. W comes from a per-station table (platform-to-platform minutes where known, otherwise a default plus a rider-supplied buffer). When paired history exists for the same station and both trains, the engine reports an empirical success rate with its count. Otherwise it shows both margins (pessimistic: q90 arrival vs q10 departure; optimistic: the reverse) and a label, without a probability.</p>
+<pre><code>def assess(inb: Forecast, out: Forecast, walk_min: float) -&gt; Connection:
+    worst = out.q10 - inb.q90 - walk_min
+    best  = out.q90 - inb.q10 - walk_min
+    label = classify(worst, best)     # YOU WRITE: thresholds for comfortable / tight / at risk
+    backups = schedule.next_departures(out.station, after=inb.q90 + walk_min, to=out.dest, n=2)
+    return Connection(worst, best, label, backups, basis="margins" | "paired_history")</code></pre>
+
+  <h3>Alert engine</h3>
+  <p>The alert engine listens for <code>forecast.revised</code> events. It sends a message only when the change is meaningful and persists across two issues (hysteresis), and never more than one per subscription per 10 minutes. Subscriptions expire when the run ends. "Leave by" advice uses the early bound of the departure estimate, and it is never shown while the forecast is STALE or DARK.</p>
+<pre><code>IDLE ──Δeta ≥ threshold──▶ PENDING ──confirmed next issue──▶ SEND ──▶ COOLDOWN(10m) ──▶ IDLE
+                              └─────── reverted ──────────▶ IDLE</code></pre>
+
+  <h3>Agent</h3>
+  <p>Claude with exactly these tools: <code>find_run(train_no, date)</code>, <code>get_eta(run_id, station)</code>, <code>assess_connection(...)</code>, <code>station_board(code)</code>, <code>subscribe_alert(...)</code>. The system prompt requires it to repeat each tool's timestamp, freshness and window. A platform number appears only if a tool returned one with its source.</p>
+
+  <h3>Crowd reports and handoff</h3>
+  <p>Reports are rate-limited per hashed reporter and checked for plausibility against the run's route and state. A report becomes a feature (<code>crowd_stopped_near</code>) only after two independent reporters agree or an official observation corroborates it. Cab and food handoff sends a prefilled deep link and a signed webhook to a simulated partner, labelled as a simulation in the UI.</p>
+</section>
+
+<section id="api">
+  <h2><span class="n">12</span>API contract</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Method</th><th>Path</th><th>Returns</th></tr></thead>
+    <tbody>
+      <tr><td>GET</td><td><code>/v1/runs/{train_no}/{origin_date}</code></td><td>Run status, freshness, every stop with schedule, actual-so-far and latest forecast</td></tr>
+      <tr><td>GET</td><td><code>/v1/runs/{run_id}/stops/{seq}/history</code></td><td>Every forecast issued for that stop (powers the "how the ETA moved" chart)</td></tr>
+      <tr><td>GET</td><td><code>/v1/stations/{code}/board?window=120</code></td><td>Arrivals and departures with ETAs</td></tr>
+      <tr><td>POST</td><td><code>/v1/connections/assess</code></td><td>Margins, label, basis, backups</td></tr>
+      <tr><td>GET</td><td><code>/v1/stream/runs/{run_id}</code></td><td>SSE: <code>observation.received</code>, <code>forecast.revised</code>, <code>freshness.changed</code>, <code>run.status</code></td></tr>
+      <tr><td>GET</td><td><code>/v1/forecasts/{fc_id}/explain</code></td><td>Evidence changes since the previous forecast, plus SHAP contributions</td></tr>
+      <tr><td>POST</td><td><code>/v1/replay/sessions</code></td><td>Starts a replay clock (run, start, speed); SSE then follows it</td></tr>
+      <tr><td>GET</td><td><code>/v1/scoreboard?corridor=&amp;horizon=</code></td><td>MAE, P90 error, bias and coverage vs baselines, with counts and date range</td></tr>
+      <tr><td>POST / DELETE</td><td><code>/v1/alerts/subscriptions</code></td><td>Opt-in subscription with expiry</td></tr>
+      <tr><td>POST</td><td><code>/v1/reports</code></td><td>Crowd report; returns accepted / quarantined</td></tr>
+    </tbody>
+  </table></div>
+<pre><code>// GET /v1/runs/12728/2026-11-24  → stops[i]   (illustrative values)
+{
+  "seq": 14, "station": "BZA", "sched_arr": "2026-11-24T16:40:00+05:30",
+  "forecast": {
+    "fc_id": "f_01JD…", "issued_at": "2026-11-24T15:52:10+05:30", "tier": "FRESH",
+    "eta": "2026-11-24T16:53:00+05:30",
+    "window": {"lo": "16:44", "hi": "17:05", "nominal": 0.80},
+    "carry_forward": "2026-11-24T17:00:00+05:30",
+    "evidence": {"last": "DEP RJY", "at": "15:47", "age_min": 5, "source": "railradar", "reported": true},
+    "reasons": ["recovered 4m over last 2 stops", "slack 9m before BZA"],
+    "model": "lgbm_q@2026.11.25"
+  }
+}</code></pre>
+</section>
+
+<section id="ml">
+  <h2><span class="n">13</span>ML lifecycle</h2>
+  <ul class="tight">
+    <li><b>Split:</b> by origin service date, whole runs kept together. Train, then a gap day, then calibrate, then a gap day, then test. Historical priors are built only from data before each cutoff.</li>
+    <li><b>Data:</b> pjay-in daily is the main train and test source (reported times only). The 2025 archive adds seasonality and winter fog, but is never the only test set. IIT KGP supplies graph structure and a 2024 out-of-period test.</li>
+    <li><b>Registry:</b> each model version stores <code>card.json</code> (data versions, feature list, split dates, metrics by horizon, coverage).</li>
+    <li><b>Champion and shadow:</b> promotion needs a paired win on the ledger over 7+ days at the 15–60 min horizons, and coverage inside 75–85%.</li>
+    <li><b>Retraining:</b> nightly retrain and recalibrate on GitHub Actions (LightGBM runs on CPU in minutes). The GNN retrains weekly on Kaggle.</li>
+    <li><b>Drift monitors:</b> rolling 3-day coverage per stratum, MAE vs carry-forward, feature null rates, source lag. Any breach sends a Telegram message to the team.</li>
+  </ul>
+</section>
+
+<section id="deploy">
+  <h2><span class="n">14</span>Deployment</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Piece</th><th>v0: no card, ₹0</th><th>v1: live feed approved</th></tr></thead>
+    <tbody>
+      <tr><td>Daily sync + feature build</td><td>GitHub Actions cron 06:00 IST</td><td>Same</td></tr>
+      <tr><td>Live collector</td><td>Not needed</td><td>Oracle Free or Azure Students VM, systemd timer</td></tr>
+      <tr><td>Lake</td><td>Private HF dataset repo (Parquet)</td><td>HF or Cloudflare R2</td></tr>
+      <tr><td>Training</td><td>GitHub Actions (LightGBM), Kaggle (GNN)</td><td>Same, or Modal</td></tr>
+      <tr><td>API</td><td>HF Space (Docker, FastAPI) serving replay</td><td>Same VM as collector; SQLite moves to Postgres</td></tr>
+      <tr><td>Web</td><td>Vercel or HF Space static</td><td>Same</td></tr>
+      <tr><td>Alerts</td><td>Telegram bot inside the API process</td><td>Same</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="reliab">
+  <h2><span class="n">15</span>Reliability and error handling</h2>
+  <ul class="tight">
+    <li>Adapters retry with exponential backoff and jitter, at most 5 attempts. Quota is a token bucket per provider, so the collector never exceeds the plan.</li>
+    <li>Writes are idempotent: an event's id is a hash of (source, source_rev, run, seq, event), so re-running a day never duplicates it.</li>
+    <li>Records that fail validation go to <code>quarantine/</code> with the reason. Daily audit counts go into the report.</li>
+    <li>A provider outage moves runs down the freshness ladder automatically. The UI shows the tier, never an error page.</li>
+    <li>SSE clients reconnect with <code>Last-Event-ID</code> and the server replays missed revisions from the ledger.</li>
+    <li>Health: <code>/healthz</code> (process), <code>/readyz</code> (model loaded, ledger reachable), and a source lag gauge per adapter.</li>
+  </ul>
+</section>
+
+<section id="privacy">
+  <h2><span class="n">16</span>Security and privacy</h2>
+  <ul class="tight">
+    <li>Provider keys live in GitHub, HF and VM secrets only, never in the repo or the lake.</li>
+    <li>Telegram chat ids and crowd reporters are stored as salted hashes. Report locations are rounded to about 500 m and deleted after 7 days.</li>
+    <li>Alerts are opt-in, every message includes a one-tap unsubscribe, and subscriptions expire with the run.</li>
+    <li>Every source's license travels in <code>manifest.json</code>. The web footer credits pjay-in (CC BY), IIT KGP (CC BY-SA), datameet (CC0) and OSM (ODbL).</li>
+    <li>The API is rate-limited per IP; the public replay mode is read-only.</li>
+  </ul>
+</section>
+
+<section id="tradeoffs">
+  <h2><span class="n">17</span>Trade-offs</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Decision</th><th>Chosen</th><th>Rejected</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Storage</td><td>Parquet + DuckDB</td><td>Postgres for everything</td><td>Analytical scans dominate, it's free on HF, and it's portable. Postgres only for small hot state.</td></tr>
+      <tr><td>Processing</td><td>Batch every 1–5 min over the log tail</td><td>Kafka / Flink stream</td><td>85 rows/s doesn't justify the ops cost. The log design keeps that upgrade open.</td></tr>
+      <tr><td>Serving model</td><td>LightGBM champion</td><td>GNN first</td><td>Benchmarks show a small aggregate gap. LightGBM is CPU-cheap and explainable with SHAP.</td></tr>
+      <tr><td>Inference timing</td><td>Precompute on issue and serve from a table</td><td>Inference per request</td><td>Gives the ledger for free and predictable latency.</td></tr>
+      <tr><td>Target</td><td>Residual over carry-forward</td><td>Raw arrival time</td><td>The baseline is built in, so the model can't do worse by doing nothing.</td></tr>
+      <tr><td>Uncertainty</td><td>Quantiles + conformal</td><td>Gaussian error bands</td><td>Delays are skewed. Conformal coverage can be measured.</td></tr>
+      <tr><td>Alerts channel</td><td>Telegram</td><td>WhatsApp first</td><td>No template approval, free, fine for a pilot.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="revisit">
+  <h2><span class="n">18</span>What to revisit as it grows</h2>
+  <ul class="tight">
+    <li>All-India live polling needs batch or stream access from the provider. Per-run polling won't scale (150k calls/hour).</li>
+    <li>Ledger volume beyond about 100 MB/day: keep every forecast for the pilot corridor and a sample elsewhere, or move to ClickHouse.</li>
+    <li>If the GNN is promoted, serve it on a GPU-less runtime (ONNX) or batch it every 5 minutes.</li>
+    <li>When paired transfer outcomes accumulate, replace margin labels with a calibrated transfer probability and a reliability chart.</li>
+    <li>Real platform and junction metadata from CRIS would replace the inferred single-line edges in the event graph.</li>
+  </ul>
+  <div class="callout">
+    <p><b>Your three code contributions</b>: <code>overdue_policy()</code> in §10, <code>classify()</code> thresholds in §11, and the alert threshold in the alert state machine. Each is 5–10 lines, and each is a judgement about rider behaviour, not plumbing.</p>
+  </div>
+</section>
+</main>
+</div>

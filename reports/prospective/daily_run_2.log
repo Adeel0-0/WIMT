@@ -1,0 +1,20 @@
+13:31:26 == sync
+13:31:29 [sync] listed 46 files; new=0 changed=0 bootstrapped=0 last_file_date=2026-11-26
+13:31:29    sync done in 3.1s
+13:31:29 == audit
+13:31:29    audit done in 0.0s
+13:31:29 == prospective
+13:31:29 [prospective] champion=lgbm_q_v2 used_through=2026-11-23 last_file=2026-11-26 -> dates to score: none
+13:31:29    prospective done in 0.0s
+13:31:29 == drift
+13:31:30    drift done in 0.1s
+13:31:30 == notify
+13:31:30 [notify] Rail ETA daily: OK
+[notify] sync: 0 new file(s), last file 2026-11-26
+[notify] prospective: scored none (champion lgbm_q_v2)
+[notify] day 2026-11-24: MAE 8.81 vs carry-forward 13.92 (-37%)
+[notify] coverage: AGING 79%, FRESH 79%, STALE 80%
+[notify] - all monitors within thresholds
+13:31:30 [notify] telegram sent=False (telegram not configured (TELEGRAM_BOT_TOKEN + TLE_TELEGRAM_SEND=1))
+13:31:30    notify done in 0.1s
+13:31:30 daily status OK in 3s; timings {'sync': 3.1, 'audit': 0.0, 'prospective': 0.0, 'drift': 0.1, 'notify': 0.1}
