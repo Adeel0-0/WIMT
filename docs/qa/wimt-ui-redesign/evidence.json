@@ -1,0 +1,35 @@
+{
+  "contract": "docs/WIMT-UI-REDESIGN-PLAN.md — rider finds a train, picks a stop (Stop picker lead layout), sees 'Expected at' + range + schedule and 'Last report at · age'; every existing feature keeps a working entry point; neutral high-contrast tokens with one cobalt accent; system/light/dark themes.",
+  "targetViewports": ["320x720", "390x844", "768x1024", "1440x900"],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Keyboard Tab order checked on lake build: skip link, WIMT, Find a train, Track, Explore, Connections, Tools, Ask, Alerts, Theme, Play, Replay controls, train number, Find, Browse links. Search submit moves focus to the opened train heading; timeline pick focuses the stop summary; Alert me / Check a connection focus the opened tool summary; explanation dialog closes on Escape and returns focus to its trigger; chat opens with focus in the textarea and sends on Enter. Native buttons with aria-pressed/aria-expanded, labelled selects/inputs, aria-invalid + status message on bad search input. Computed contrast: text pairs 6.2–16.8:1 light and 7.0–15.4:1 dark; on-accent 7.65 / 9.61; control borders 3.06–4.41:1. Global prefers-reduced-motion rule disables transitions/animations (code-inspected; OS-level emulation not available in the test browser)."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "All six routes measured at 320x720 with documentElement.scrollWidth == clientWidth (no page-level horizontal scroll); the corridor SVG and the Compare times table scroll inside their own bounded regions. Track at 390x844 and 320x720 keeps the chosen stop, 'Expected at' and range above the fold. 768x1024 single column; 1440x900 finder beside train details and Explore line/map beside a sticky details panel."
+  },
+  "contentStates": {
+    "loading": { "status": "pass", "evidence": "Observed on page load: 'Connecting to the replay…', 'Loading trains…', 'Loading train…'; search shows 'Looking for N…' with the button reading 'Finding…' while the field stays editable." },
+    "empty": { "status": "pass", "evidence": "Track with no train: 'No train chosen' with guidance; Explore with nothing selected: 'Nothing selected'; Alerts panel: 'No alerts yet' / subscriptions 'None.'" },
+    "error": { "status": "pass", "evidence": "Search: empty input, non-digit input ('Train numbers are digits only') and no run on the day ('No run of train 99999 on 2026-11-20 in the replay data.'), query stays editable. Request-failure path (network error) not forced in this run." },
+    "partial": { "status": "pass", "evidence": "Cancelled 12715 (mock): status 'Cancelled', notice, summary 'Arrival time unavailable' with schedule; overdue BZA for 12719 shows 'Past the expected time' + server reasons; map with blank tiles keeps markers and stations." },
+    "success": { "status": "pass", "evidence": "Lake 12712 → BZA 'Expected at 21:40', 'Between 21:29 and 21:55', 'Scheduled 21:35 · 6 min later'; reported actual 'Arrived 09:42' (mock Ongole); alert subscribe → bell lists it → unsubscribe; leave-by toast + 'Alerts, 1 unread'; passenger report 'Unverified'; pickup time + SIMULATION food payload; hold result HYPOTHETICAL; connection Tight with '25 past days: 92%'." },
+    "permission": { "status": "pass", "evidence": "Lake without ANTHROPIC_API_KEY: chat shows 'Chat is off: the server needs ANTHROPIC_API_KEY'; Telegram channel disabled with 'needs a Telegram bot token on the server'." }
+  },
+  "renderedEvidence": [
+    { "viewport": "390x844", "artifact": "00-baseline-old-390x844.jpg", "observation": "Before: Rail ETA header, tall dark replay panel holding search, corridor graphic first." },
+    { "viewport": "1440x900", "artifact": "01-track-deeplink-1440x900-mock.jpg", "observation": "Track: finder + corridor train list beside 12719 with Stop picker, Expected at, range, last report." },
+    { "viewport": "390x844", "artifact": "02-track-stop-picker-390x844-mock.jpg", "observation": "Phone: train first, stop choices wrap, expected time and range above the fold." },
+    { "viewport": "390x844", "artifact": "03-view-stops-timeline-390x844-mock.jpg", "observation": "View stops vertical timeline with passed/next/upcoming and readable rows." },
+    { "viewport": "1440x900", "artifact": "04-explore-line-with-train-1440x900-mock.jpg", "observation": "Explore line with sticky train details beside it; no scroll needed after marker click." },
+    { "viewport": "1440x900", "artifact": "05-explore-map-1440x900-mock.jpg", "observation": "Explore map (tiles blank in the test browser) with markers and details beside." },
+    { "viewport": "1440x900", "artifact": "06-connections-1440x900-mock.jpg", "observation": "Connections standalone form." },
+    { "viewport": "1440x900", "artifact": "07-tools-hold-1440x900-mock.jpg", "observation": "Tools → Hold simulator with sub-nav." },
+    { "viewport": "1440x900", "artifact": "08-tools-model-performance-1440x900-mock.jpg", "observation": "Tools → Model performance (scoreboard) unchanged content." },
+    { "viewport": "768x1024", "artifact": "09-track-768x1024-light-mock.jpg", "observation": "Tablet light theme: single column, Trip tools disclosures." },
+    { "viewport": "1440x900", "artifact": "10-track-12712-1440x900-lake.jpg", "observation": "Real lake: Pinakini SF Exp at 20:30 IST with Stop picker." },
+    { "viewport": "320x720", "artifact": "11-track-12712-320x720-lake.jpg", "observation": "320 px: no horizontal overflow; NDO expected 20:33 and range visible." },
+    { "viewport": "1440x900", "artifact": "12-actual-arrival-trip-tools-toast-1440x900-light-mock.jpg", "observation": "Reported actual 'Arrived 09:42', passed-stop tool notes, passenger report result, leave-by toast." }
+  ]
+}

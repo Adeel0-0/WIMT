@@ -22,15 +22,18 @@ class WallClock:
 class ReplayClock:
     """Simulated time that advances `speed`x faster than wall time from `start`."""
 
-    def __init__(self, start: datetime, speed: float = 60.0, *, _monotonic=time.monotonic):
+    def __init__(self, start: datetime, speed: float = 60.0, *, paused: bool = False,
+                 _monotonic=time.monotonic):
         if start.tzinfo is None:
             raise ValueError("ReplayClock start must be timezone-aware")
         self._mono = _monotonic
         self._anchor_sim = start.astimezone(UTC)
         self._anchor_real = self._mono()
         self.speed = speed
-        self.paused = False
-        self._paused_at: datetime | None = None
+        # Starting paused freezes exactly at `start`. Pausing after construction would pick up
+        # the (speed x) wall time elapsed in between, so a "paused at T" session would read T+ε.
+        self.paused = paused
+        self._paused_at: datetime | None = self._anchor_sim if paused else None
 
     def now(self) -> datetime:
         if self.paused and self._paused_at is not None:

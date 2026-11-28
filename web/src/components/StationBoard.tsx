@@ -3,6 +3,7 @@ import { diffMin, formatIST } from "../lib/time";
 import { tierStyle } from "../lib/tier";
 import { Chip, DelaySwatch, ErrorNote, TierBadge } from "./bits";
 import type { CorridorStation } from "../types";
+import { useStationNames } from "../stationNames";
 
 interface Props {
   station: CorridorStation;
@@ -17,12 +18,14 @@ export function StationBoard({ station, at, version, serviceDate, onSelectRun, o
   const api = useApi();
   const board = useLoad((s) => api.board(station.station, at, 120, s), [api, station.station, at, version]);
   const rows = board.data ?? [];
+  const name = useStationNames()(station.station);
   return (
     <article className="panel" aria-labelledby="board-h">
       <header className="panel-head">
         <div>
           <h2 id="board-h">
             <span className="train-big">{station.station}</span>
+            {name !== station.station && <span className="train-name">{name}</span>}
             {station.is_junction && <span className="train-name">Junction</span>}
           </h2>
           <p className="run-meta">Arrivals over the next two hours, IST</p>
@@ -32,6 +35,7 @@ export function StationBoard({ station, at, version, serviceDate, onSelectRun, o
         </button>
       </header>
       {board.error && <ErrorNote error={`Could not load the board: ${board.error}`} />}
+      {!board.data && !board.error && <p className="muted pending">Loading arrivals…</p>}
       {board.data && rows.length === 0 && <p className="muted">No trains due here in the next two hours.</p>}
       {rows.length > 0 && (
         <div className="table-wrap">

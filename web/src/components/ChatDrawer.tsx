@@ -77,7 +77,7 @@ export function ChatDrawer({ onClose, prefill = "" }: { onClose: () => void; pre
       <header className="panel-head">
         <div>
           <h2 id="chat-h">Ask about a train</h2>
-          <p className="muted small">Answers come only from the live ETA data, as of the replay clock ({formatIST(at, serviceDate)} IST).</p>
+          <p className="muted small">Answers come only from the {api.mock ? "sample" : "replay"} ETA data, as of the replay clock ({formatIST(at, serviceDate)} IST).</p>
         </div>
         <button type="button" className="btn btn-quiet" onClick={onClose}>
           Close

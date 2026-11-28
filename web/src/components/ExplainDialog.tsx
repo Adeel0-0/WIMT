@@ -48,7 +48,7 @@ export function ExplainDialog({ fcId, onClose }: { fcId: string; onClose: () => 
       }}
     >
       <header className="panel-head">
-        <h2 id="why-h">Why this ETA</h2>
+        <h2 id="why-h">Why this time?</h2>
         <button type="button" className="btn btn-quiet" onClick={onClose}>
           Close
         </button>
