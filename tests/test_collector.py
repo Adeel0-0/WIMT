@@ -80,7 +80,15 @@ def _obs(train: str, station: str, at: datetime) -> pl.DataFrame:
 
 def fake_parse_station(payload, *, fetched_at):
     b = EventBatch(SOURCE)
-    b.put("observation", _obs("12711", payload["data"]["key"], fetched_at.replace(second=0, microsecond=0)))
+    station = payload["data"]["key"]
+    # Each hub's train gets a one-stop schedule so tle.live.align can place the observation
+    # (real boards carry none; align then borrows the train's NTES timetable from the lake).
+    tn = f"127{len(station):02d}" if station != "BZA" else "12711"
+    tn = {"BZA": "12711", "EE": "12712", "TEL": "12713", "OGL": "12714"}.get(station, tn)
+    b.put("schedule_rev", pl.DataFrame({"run_id": [run_id(tn, SD)], "train_no": [tn],
+                                        "service_date": [SD], "seq": [1], "station": [station],
+                                        "source": [SOURCE]}))
+    b.put("observation", _obs(tn, station, fetched_at.replace(second=0, microsecond=0)))
     return b
 
 
@@ -348,7 +356,7 @@ def test_board_sweep_writes_idempotently(tmp_path):
     clock = FixedClock(ist(2026, 11, 28, 12, 0, 5))
     col, budget, client, _ = make(tmp_path, clock=clock)
     out = col.sweep_boards()
-    assert out["calls"] == 4 and out["rows"] == 4 and out["skipped"] is None
+    assert out["calls"] == 4 and out["rows"] == 8 and out["skipped"] is None   # 4 schedule + 4 obs
     files = list(table_dir(tmp_path / "lake", "observation").rglob("*.parquet"))
     assert len(files) == 1 and f"source={SOURCE}" in str(files[0])
     first = pl.read_parquet(files[0])

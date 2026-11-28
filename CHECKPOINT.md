@@ -256,8 +256,15 @@ assistant, alerts, etc. User wants **as much Indian data as possible**; preproce
 - Run live: `uv run python -m tle.api --engine live` (+ `TLE_LIVE_COLLECT=1` to collect in-process)
   or `uv run python jobs/collector.py` separately (not both: shared budget file).
   Sandbox key config: TLE_LIVE_DAILY_BUDGET=20 TLE_LIVE_DETAIL_CAP=5 TLE_LIVE_HUBS=BZA TLE_LIVE_BOARD_MIN=60.
-- NEXT: user puts RAILRADAR_API_KEY in .env → integrator runs `jobs/collector.py --dry-run`, then
-  `--once`, checks real JSON vs fixtures (docs/handoffs/C34.md list), fixes adapter, browser check.
+- 2026-11-28 REAL KEY (sandbox, 100/month; 98 left after 2 calls). .env limits lowered to
+  TLE_LIVE_DAILY_BUDGET=3, TLE_LIVE_DETAIL_CAP=1, TLE_LIVE_HUBS=BZA, TLE_LIVE_BOARD_MIN=60.
+  Real API findings: route times are full ISO +05:30; actualArrival exists; provenance values
+  observed|predicted|None; route includes non-halts (12806: 123 rows, 25 halts); board stop.sequence
+  == route sequence; quota headers as documented. FIX: adapter keeps halts only + new
+  `tle/live/align.py` renumbers halts 1..N (= NTES: 12806 BZA 13) and borrows the latest NTES
+  timetable for board-only runs; collector `_write` aligns before writing. Real e2e: 12806 at BZA
+  +18 → NZD ETA 14:44 IST [14:34–14:59]. Suite 386 passed. Lake now holds 1 real live run.
+- NEXT: push fixes to PR #4; sandbox can't run all day (100/month) → Developer plan for a demo.
 
 ## Live mode plan (2026-11-28)
 - User: app must give TODAY's ETA, not replays. Plan in `docs/live-mode-plan.md`
