@@ -94,6 +94,19 @@ export function formatDelay(delay: number | null | undefined): string {
   return m > 0 ? `${m} min late` : `${-m} min early`;
 }
 
+export type DelayTone = "ok" | "late" | "very-late" | "unknown";
+
+/**
+ * Text colour class for a delay: green when on time or early, amber when late, red when very late.
+ * The cut-offs are a rider judgement (what feels "fine" on Indian Railways), not a model output.
+ */
+export function delayTone(delay: number | null | undefined): DelayTone {
+  if (delay === null || delay === undefined || Number.isNaN(delay)) return "unknown";
+  if (delay <= 5) return "ok";
+  if (delay <= 30) return "late";
+  return "very-late";
+}
+
 /** "+12", "−3", "0" for compact delay columns. */
 export function signedMin(v: number): string {
   const m = Math.round(v);
