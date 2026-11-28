@@ -28,7 +28,7 @@ export function StationBoard({ station, at, version, serviceDate, onSelectRun, o
             {name !== station.station && <span className="train-name">{name}</span>}
             {station.is_junction && <span className="train-name">Junction</span>}
           </h2>
-          <p className="run-meta">Arrivals over the next two hours, IST</p>
+          <p className="run-meta">Next 2 hours</p>
         </div>
         <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Close station board">
           Close
@@ -36,7 +36,7 @@ export function StationBoard({ station, at, version, serviceDate, onSelectRun, o
       </header>
       {board.error && <ErrorNote error={`Could not load the board: ${board.error}`} />}
       {!board.data && !board.error && <p className="muted pending">Loading arrivals…</p>}
-      {board.data && rows.length === 0 && <p className="muted">No trains due here in the next two hours.</p>}
+      {board.data && rows.length === 0 && <p className="muted">Nothing due in the next 2 hours.</p>}
       {rows.length > 0 && (
         <div className="table-wrap">
           <table className="board">

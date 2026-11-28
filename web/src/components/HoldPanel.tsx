@@ -59,7 +59,7 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
       <header className="panel-head">
         <div>
           <h2 id="hold-h">What if a train is held?</h2>
-          <p className="run-meta">Propagates a hold through the timetable from {live ? "now" : "the current replay moment"}.</p>
+          <p className="run-meta">See which trains it delays, from {live ? "now" : "the replay time"}.</p>
         </div>
       </header>
       <form className="hold-form" onSubmit={submit}>
@@ -94,17 +94,14 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
           ))}
         </fieldset>
         <button type="submit" className="btn btn-primary" disabled={busy || !chosenId}>
-          {busy ? "Running…" : "Run hold scenario"}
+          {busy ? "Running…" : "Run"}
         </button>
       </form>
       {error && <ErrorNote error={`The scenario did not run: ${error}`} />}
       {result && (
         <section className="hypothetical" aria-live="polite" aria-labelledby="hyp-h">
-          <p className="hyp-stamp" id="hyp-h">
-            HYPOTHETICAL
-          </p>
-          <p className="small">
-            {result.label}, as of {formatIST(result.at, serviceDate)} IST. Nothing here happened; it is what the timetable model implies.
+          <p className="small muted" id="hyp-h">
+            <span className="hyp-pill">What-if</span> {result.label}, at {formatIST(result.at, serviceDate)}
           </p>
           {result.rows.length === 0 ? (
             <p className="muted">No train is affected by this hold.</p>
@@ -116,10 +113,9 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
                   <tr>
                     <th scope="col">Train</th>
                     <th scope="col">At</th>
-                    <th scope="col">Without hold</th>
-                    <th scope="col">With hold</th>
+                    <th scope="col">Was</th>
+                    <th scope="col">Now</th>
                     <th scope="col">Change</th>
-                    <th scope="col">Binding constraint</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -132,10 +128,6 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
                       <td className="num">{formatIST(r.eta_base, serviceDate)}</td>
                       <td className="num">{formatIST(r.eta, serviceDate)}</td>
                       <td className="num delta-strong">{signedMin(r.delta_min)} min</td>
-                      <td className="small">
-                        {r.binding_constraint}
-                        {r.binding_run_id && r.binding_run_id !== r.run_id ? ` (${trainNo(r.binding_run_id)})` : ""}
-                      </td>
                     </tr>
                   ))}
                 </tbody>

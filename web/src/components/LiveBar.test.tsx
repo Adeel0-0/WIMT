@@ -38,16 +38,15 @@ const bar = (mode: ModeInfo) =>
   );
 
 describe("live header", () => {
-  it("shows LIVE, today's date, the IST clock and RailRadar", () => {
+  it("shows LIVE, today's date and the IST clock, and nothing else when all is well", () => {
     const html = bar(live);
     expect(html).toContain("Live</span>");
-    expect(html).toContain("Sat, 28 Nov 2026");
+    expect(html).toContain("Sat 28 Nov");
     expect(html).toContain("14:05:12");
-    expect(html).toContain("Source: RailRadar");
-    expect(html).toContain("412 of 900 live calls used today.");
-    expect(html).toContain("Live calibration in progress.");
     expect(html).toContain('href="/replay"');
-    expect(html).toContain("Replay a past day");
+    expect(html).toContain("Past days");
+    expect(html).not.toContain("live calls used");
+    expect(html).not.toContain("Reconnecting");
   });
   it("hides speed, pause, day picker and the time slider", () => {
     const html = bar(live);
@@ -55,16 +54,15 @@ describe("live header", () => {
     expect(html).not.toContain("Speed");
     expect(html).not.toMatch(/Pause|Play replay/);
     expect(html).not.toContain("Replay day");
-    expect(html).not.toContain("Replay controls");
-    expect(html).not.toMatch(/replay stream/i);
+    expect(html).not.toContain("Replay</span>");
   });
-  it("replay mode keeps the replay controls", () => {
+  it("replay mode shows its controls in one row", () => {
     const html = bar(replayMode());
-    expect(html).toContain("Replay controls");
+    expect(html).toContain('aria-label="Day"');
     expect(html).toContain('type="range"');
     expect(html).toContain("Speed");
     expect(html).toContain("Pause");
-    expect(html).not.toContain("Replay a past day");
+    expect(html).not.toContain("Past days");
   });
   it("explains a missing key plainly", () => {
     const html = bar({ ...live, key_configured: false, budget: null });
@@ -75,7 +73,7 @@ describe("live header", () => {
     expect(html).toContain("Live data paused: daily limit reached");
   });
   it("omits the replay link when /mode gives no replay_url", () => {
-    expect(bar({ ...live, replay_url: null })).not.toContain("Replay a past day");
+    expect(bar({ ...live, replay_url: null })).not.toContain("Past days");
   });
 });
 
@@ -109,7 +107,7 @@ describe("footer credit", () => {
     expect(html).toContain("pjay-in/indian-railways-delays (NTES)");
     expect(html).not.toMatch(/replay/i);
   });
-  it("replay footer is unchanged", () => {
+  it("replay footer credits pjay-in / NTES", () => {
     const html = foot(replayMode());
     expect(html).toContain("Data: pjay-in/indian-railways-delays (NTES), CC BY 4.0.");
     expect(html).not.toContain("RailRadar");

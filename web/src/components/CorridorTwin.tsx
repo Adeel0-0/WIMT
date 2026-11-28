@@ -218,9 +218,12 @@ export function CorridorTwin({ stations, runs, serviceDate, selectedRun, selecte
           {up.map((r) => marker(r, Y_UP, rowsUp.get(r.run_id) ?? 0))}
         </svg>
       </div>
-      <figcaption className="legend">
+      <figcaption>
+        <details className="legend-fold">
+        <summary>Key</summary>
+        <div className="legend">
         <div className="legend-group" aria-label="Colour shows delay">
-          <span className="legend-title">Delay, min late</span>
+          <span className="legend-title">Min late</span>
           <span className="delay-scale">
             {DELAY_STOPS.map((d) => (
               <span key={d.label} className="delay-step">
@@ -231,19 +234,19 @@ export function CorridorTwin({ stations, runs, serviceDate, selectedRun, selecte
           </span>
         </div>
         <div className="legend-group">
-          <span className="legend-title">Marker shows how recent the last report is</span>
+          <span className="legend-title">Last report</span>
           <ul className="tier-legend">
             {TIERS.filter((t) => t !== "EXCEPTION").map((t) => (
               <li key={t} title={tierStyle(t).meaning}>
                 <TierGlyph tier={t} delay={t === "DARK" ? null : 20} />
                 <span>
-                  <b>{tierStyle(t).label}</b> {t === "FRESH" ? "solid" : t === "AGING" ? "outlined" : t === "STALE" ? "dashed" : "grey, no ETA"}
+                  {tierStyle(t).label}
                 </span>
               </li>
             ))}
             <li>
               <span className="tilde" aria-hidden="true">~</span>
-              <span>position estimated between reports</span>
+              <span>estimated</span>
             </li>
           </ul>
         </div>
@@ -260,10 +263,12 @@ export function CorridorTwin({ stations, runs, serviceDate, selectedRun, selecte
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="crowd-pin is-corroborated">
                 <circle cx="7" cy="7" r="5" className="crowd-dot" />
               </svg>
-              <span>corroborated by a second passenger</span>
+              <span>confirmed</span>
             </li>
           </ul>
         </div>
+        </div>
+        </details>
       </figcaption>
     </figure>
   );
