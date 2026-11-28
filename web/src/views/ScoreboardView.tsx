@@ -1,6 +1,5 @@
 import { useApi, useLoad } from "../hooks";
 import type { Cell, LiveScore, Scoreboard, ScoreTable } from "../types";
-import { ATTRIBUTION } from "../types";
 import { useMode } from "../mode";
 import { ErrorNote } from "../components/bits";
 
@@ -39,12 +38,11 @@ const signedPct = (v: number | null | undefined) => (typeof v === "number" ? `${
 export function LiveScoreCard({ live }: { live: LiveScore | null | undefined }) {
   const none = !live || !live.days_scored;
   const p = live?.pooled ?? null;
+  if (none) return <p className="muted small sb-live-none">No live days graded yet.</p>;
   return (
     <section className="sb-section sb-live" aria-labelledby="sb-live-h">
       <h2 id="sb-live-h">Live days (graded next day against NTES)</h2>
-      {none ? (
-        <p className="sb-caption">No live days graded yet. Each morning, yesterday&apos;s live ETAs are checked against the NTES times.</p>
-      ) : (
+      {(
         <>
           <p className="sb-caption">
             {live!.days_scored} {live!.days_scored === 1 ? "day" : "days"} graded
@@ -129,11 +127,11 @@ function MaeBar({ value, max }: { value: number; max: number }) {
   );
 }
 
-function Section({ title, caption, children }: { title: string; caption: string; children: React.ReactNode }) {
+function Section({ title, caption, children }: { title: string; caption?: string; children: React.ReactNode }) {
   return (
     <section className="sb-section">
       <h2>{title}</h2>
-      <p className="sb-caption">{caption}</p>
+      {caption && <p className="sb-caption">{caption}</p>}
       <div className="table-wrap">{children}</div>
     </section>
   );
@@ -156,6 +154,12 @@ export function ScoreboardView() {
   const lag = data.lag_stress;
 
   const maxMae = overall ? Math.max(...overall.rows.map((r) => Number(r.mae) || 0)) : 1;
+  const modelRow = overall?.rows.find((r) => r.model === "lgbm_q") ?? null;
+  const cfRow = overall?.rows.find((r) => r.model === "carry_forward") ?? null;
+  const better =
+    modelRow && cfRow && typeof modelRow.mae === "number" && typeof cfRow.mae === "number" && cfRow.mae > 0
+      ? Math.round((1 - modelRow.mae / cfRow.mae) * 100)
+      : null;
   const buckets = horizon ? [...new Set(horizon.rows.map((r) => String(r.horizon_bucket)))] : [];
   const models = horizon ? [...new Set(horizon.rows.map((r) => String(r.model)))] : [];
   const hcell = (m: string, b: string, k: string) => horizon?.rows.find((r) => r.model === m && r.horizon_bucket === b)?.[k] ?? null;
@@ -164,30 +168,45 @@ export function ScoreboardView() {
     <div className="scoreboard">
       <header className="sb-head">
         <h1>How good are the ETAs?</h1>
-        <p>
-          Scored on held-out test days {range ? `(${range}) ` : ""}the model never saw. Errors are minutes between the predicted and the reported arrival delay. Lower
-          is better. Data: {ATTRIBUTION}.
-          {live && " These scores are from past days; today's live ETAs are scored the next morning against NTES times."}
+        <p className="muted">
+          Tested on {range ? `${range}, ` : ""}days the model never saw{live ? " (not today's live data)" : ""}.
         </p>
       </header>
+
+      {modelRow && (
+        <dl className="sb-hero">
+          <div>
+            <dt>Typical error</dt>
+            <dd className="num">{num(modelRow.mae)} min</dd>
+          </div>
+          {better !== null && (
+            <div>
+              <dt>Better than assuming the delay stays</dt>
+              <dd className="num">{better}%</dd>
+            </div>
+          )}
+          {typeof modelRow.coverage === "number" && (
+            <div>
+              <dt>Arrivals inside the shown range</dt>
+              <dd className="num">{pct(modelRow.coverage)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
 
       <LiveScoreCard live={data.live} />
 
       {overall && (
         <Section
-          title="Model vs carrying the current delay forward"
-          caption="Every method predicts the same arrivals. Carry-forward assumes a train keeps its current delay; the model learns how delays usually grow or recover. The 80% window should contain the actual arrival about 80% of the time."
+          title="Compared with simpler methods"
         >
           <table className="board sb-table">
             <thead>
               <tr>
                 <th scope="col">Method</th>
                 <th scope="col">Mean error, min</th>
-                <th scope="col">Median</th>
-                <th scope="col">90th pct</th>
                 <th scope="col">Within 5 min</th>
-                <th scope="col">Window contains actual</th>
-                <th scope="col">Window width</th>
+                <th scope="col">Inside range</th>
               </tr>
             </thead>
             <tbody>
@@ -198,11 +217,8 @@ export function ScoreboardView() {
                     <MaeBar value={Number(r.mae)} max={maxMae} />
                     {num(r.mae)}
                   </td>
-                  <td className="num">{num(r.median_ae)}</td>
-                  <td className="num">{num(r.p90_ae)}</td>
                   <td className="num">{pct(r.within5)}</td>
-                  <td className="num">{r.width_median === 0 ? "no window" : pct(r.coverage)}</td>
-                  <td className="num">{r.width_median === 0 ? "—" : `${num(r.width_median)} min`}</td>
+                  <td className="num">{r.width_median === 0 ? "—" : pct(r.coverage)}</td>
                 </tr>
               ))}
             </tbody>
@@ -210,11 +226,10 @@ export function ScoreboardView() {
         </Section>
       )}
 
+      <details className="sb-more">
+      <summary>More detail</summary>
       {horizon && (
-        <Section
-          title="By how far ahead the stop is"
-          caption="Mean error in minutes, by minutes until the scheduled arrival. Forecasting further ahead is harder for every method."
-        >
+        <Section title="By how far ahead the stop is" caption="Mean error, min.">
           <table className="board sb-table">
             <thead>
               <tr>
@@ -245,7 +260,7 @@ export function ScoreboardView() {
       {paired && (
         <Section
           title="Is the improvement real?"
-          caption="Same rows, model minus carry-forward. Negative means the model is better. The 95% range comes from resampling whole days."
+          caption="Model minus carry-forward; negative is better. 95% range from resampling days."
         >
           <table className="board sb-table">
             <thead>
@@ -276,8 +291,8 @@ export function ScoreboardView() {
 
       {(cov || fresh) && (
         <Section
-          title="Coverage by how fresh the last report is"
-          caption="Share of actual arrivals inside the 80% window, split by the age of the last report. The window widens as reports get older so the share stays near 80%."
+          title="Range coverage by report freshness"
+          caption="Target: 80% inside the range."
         >
           <table className="board sb-table">
             <thead>
@@ -306,8 +321,8 @@ export function ScoreboardView() {
 
       {lag.length > 0 && (
         <Section
-          title="Evidence-age stress test"
-          caption="We pretended the latest reports were older than they were. Even with 30-minute-old evidence the model stays about a third better than carry-forward and the window still holds near 80%."
+          title="If reports arrive late"
+          caption="Reports made artificially older."
         >
           <table className="board sb-table">
             <thead>
@@ -335,6 +350,7 @@ export function ScoreboardView() {
           </table>
         </Section>
       )}
+      </details>
     </div>
   );
 }

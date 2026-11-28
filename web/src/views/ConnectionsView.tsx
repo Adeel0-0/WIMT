@@ -14,16 +14,12 @@ export function ConnectionsView({ version }: { version: number }) {
     <div className="connections">
       <header className="sb-head">
         <h1>Connections</h1>
-        <p>
-          Will you make your change of train? The check lines up the arrival window of your train, the time you need to change, and the
-          departure window of the onward train. A percentage appears only when the same two trains have met at that station on past
-          days; otherwise you get the margins and a label.
-        </p>
+        <p className="muted">Will you make your change of train?</p>
       </header>
       {runs.error && <ErrorNote error={`Could not load trains: ${runs.error}`} />}
       <article className="panel">
         <PanelBoundary>
-          <ConnectionCard runs={runs.data ?? []} heading="Check a connection" />
+          <ConnectionCard runs={runs.data ?? []} heading="" />
         </PanelBoundary>
       </article>
     </div>

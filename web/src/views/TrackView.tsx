@@ -40,14 +40,10 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
       <section className="track-find" aria-labelledby="find-h">
         <h1 id="find-h">Find a train</h1>
         <TrainFinder ref={searchRef} day={day} onFind={onFind} live={live} />
-        <p className="browse">
-          No number to hand? <a href="#/line">Browse the corridor</a> or <a href="#/map">open the map</a>.
-        </p>
-
-        <h2 className="list-h">On the Vijayawada corridor now</h2>
+        <h2 className="list-h">On the line now</h2>
         {runs.error && <ErrorNote error={`Could not load trains: ${runs.error}`} />}
         {!runs.data && !runs.error && <p className="muted small pending">Loading trains…</p>}
-        {runs.data && runList.length === 0 && <p className="muted small">{live ? "No trains on the corridor right now." : "No trains on the corridor at this replay time."}</p>}
+        {runs.data && runList.length === 0 && <p className="muted small">No trains right now.</p>}
         {runList.length > 0 && (
           <ul className="run-list">
             {runList.map((r) => (
@@ -71,11 +67,7 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
             />
           ) : (
             <div className="panel empty track-empty">
-              <h2>No train chosen</h2>
-              <p className="muted">
-                Find a train by number, or pick one on the corridor. You will see when it is expected at the stop you choose and how recent
-                its last report is.
-              </p>
+              <p className="muted">Pick a train to see when it arrives.</p>
             </div>
           )}
         </PanelBoundary>
@@ -85,24 +77,18 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
 });
 
 function RunRow({ r, selected, serviceDate, nameOf, onSelect }: { r: RunSummary; selected: boolean; serviceDate: string; nameOf: (c: string) => string; onSelect: () => void }) {
-  const where = r.to_station
-    ? `between ${nameOf(r.from_station)} and ${nameOf(r.to_station)}${r.position_inferred ? " (estimated)" : ""}`
-    : `at ${nameOf(r.from_station)}`;
+  const where = r.to_station ? `${nameOf(r.from_station)} → ${nameOf(r.to_station)}` : `At ${nameOf(r.from_station)}`;
+  const ts = tierStyle(r.tier);
   return (
     <button type="button" className="run-row" aria-pressed={selected} onClick={onSelect}>
       <span className="run-row-no num">{r.train_no}</span>
       <span className="run-row-main">
-        <span>
-          {r.direction === "up" ? "Up" : "Down"} · {where}
-        </span>
-        <span className="muted small">
-          {tierStyle(r.tier).hasEta ? formatDelay(r.delay_min) : tierStyle(r.tier).label}
-          {r.next_eta && r.to_station ? ` · ${nameOf(r.to_station)} ${formatIST(r.next_eta, serviceDate)}` : ""}
-        </span>
+        <span className="run-row-where">{where}</span>
+        <span className="muted small">{ts.hasEta ? formatDelay(r.delay_min) : ts.label}</span>
       </span>
-      <span className="run-row-tier" title={tierStyle(r.tier).meaning}>
-        <TierGlyph tier={r.tier} delay={r.delay_min} size={12} />
-        <span className="small">{tierStyle(r.tier).label}</span>
+      <span className="run-row-eta num" title={ts.meaning}>
+        <TierGlyph tier={r.tier} delay={r.delay_min} size={10} />
+        {r.next_eta && r.to_station ? formatIST(r.next_eta, serviceDate) : ""}
       </span>
     </button>
   );

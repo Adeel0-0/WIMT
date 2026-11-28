@@ -57,15 +57,8 @@ function Header(props: { route: Route; theme: Theme; onTheme: () => void; mock: 
       <a className="brand" href="#/">
         WIMT
       </a>
-      <button type="button" className="btn find-btn" onClick={onFind}>
-        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M10.4 10.4 14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        Find a train
-      </button>
       <nav aria-label="Main" className="mainnav">
-        <a href="#/" aria-current={cur(route === "track")}>
+        <a href="#/" aria-current={cur(route === "track")} onClick={onFind}>
           Track
         </a>
         <a href="#/line" aria-current={cur(route === "line" || route === "map")}>
@@ -81,16 +74,15 @@ function Header(props: { route: Route; theme: Theme; onTheme: () => void; mock: 
       <div className="topbar-end">
         {mock && (
           <span className="mock-flag" title="The API did not answer, or VITE_MOCK=1. Showing built-in sample data.">
-            Sample data
+            Sample
           </span>
         )}
         {children}
-        <button type="button" className="btn btn-quiet theme-btn" onClick={onTheme} aria-label={`Theme: ${theme}. Switch to ${nextTheme[theme]}`}>
+        <button type="button" className="btn btn-quiet btn-icon theme-btn" onClick={onTheme} aria-label={`Theme: ${theme}. Switch to ${nextTheme[theme]}`} title={`Theme: ${THEME_TEXT[theme]}`}>
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
             <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
           </svg>
-          <span className="theme-text">{THEME_TEXT[theme]}</span>
         </button>
       </div>
     </header>
@@ -125,19 +117,14 @@ export function Footer() {
     return (
       <footer className="foot">
         <p>
-          Live data: {src === "RailRadar" ? LIVE_ATTRIBUTION : src}. History and model scoring: {ATTRIBUTION}. Positions between reports
-          are estimated from the last report and the timetable. Model explanations describe the estimate, not confirmed causes. Passenger
-          reports are not official.
+          Live: {src === "RailRadar" ? LIVE_ATTRIBUTION : src}. History: {ATTRIBUTION}. Positions between reports are estimated.
         </p>
       </footer>
     );
   }
   return (
     <footer className="foot">
-      <p>
-        Data: {ATTRIBUTION}. Positions between reports are estimated, not GPS. Model explanations describe the estimate, not confirmed
-        causes. Passenger reports are not official.
-      </p>
+      <p>Data: {ATTRIBUTION}. Positions between reports are estimated, not GPS.</p>
     </footer>
   );
 }
@@ -436,11 +423,11 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
         Skip to content
       </a>
       <Header route={route} theme={theme} onTheme={onTheme} mock={api.mock} onFind={goFind}>
-        <button type="button" className="btn btn-quiet" onClick={() => openChat()} aria-haspopup="dialog" aria-label="Ask about a train">
+        <button type="button" className="btn btn-quiet" onClick={() => openChat()} aria-haspopup="dialog" aria-label="Ask about a train" title="Ask about a train">
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
           </svg>
-          Ask<span className="ask-long"> about a train</span>
+          Ask
         </button>
         <AlertBell />
       </Header>
@@ -487,17 +474,16 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
           <div className="explore-bar">
             <SubNav label="Explore views" items={EXPLORE} route={route} />
             <div className="station-pick">
-              <label htmlFor="station-pick">Station arrivals</label>
+              <label htmlFor="station-pick" className="sr-only">Station arrivals</label>
               <select
                 id="station-pick"
                 value={detail?.kind === "station" ? detail.code : ""}
                 onChange={(e) => setDetail(e.target.value ? { kind: "station", code: e.target.value } : null)}
               >
-                <option value="">Choose a station</option>
+                <option value="">Station arrivals…</option>
                 {stations.map((s) => (
                   <option key={s.station} value={s.station}>
                     {s.station}
-                    {s.is_junction ? " (junction)" : ""}
                   </option>
                 ))}
               </select>

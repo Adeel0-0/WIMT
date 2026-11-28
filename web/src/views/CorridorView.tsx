@@ -57,9 +57,7 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
       <section className="twin-wrap" aria-labelledby="twin-h">
         <div className="twin-head">
           <h1 id="twin-h">Vijayawada corridor</h1>
-          <p className="muted">
-            {runList.length} trains on the line. Choose a train for its stops, or a station code for its arrivals.
-          </p>
+          <p className="muted">{runList.length} trains</p>
         </div>
         {runs.error && <ErrorNote error={`Could not load trains: ${runs.error}`} />}
         <CorridorTwin
@@ -98,11 +96,7 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
           )}
           {!detail && (
             <div className="panel empty">
-              <h2>Nothing selected</h2>
-              <p className="muted">
-                Choose a train marker on the line for its stops, expected times and last report, or a station code for its arrivals over
-                the next two hours.
-              </p>
+              <p className="muted">Pick a train or a station.</p>
               {replay.stream.recent.length > 0 && (
                 <>
                   <h3>Latest updates</h3>

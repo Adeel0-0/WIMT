@@ -17,7 +17,6 @@ import { ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
 import { RunPanel } from "../components/RunPanel";
 import { StationBoard } from "../components/StationBoard";
 import type { Detail } from "./CorridorView";
-import { useMode } from "../mode";
 
 const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_URL: string = (import.meta.env.VITE_TILE_URL as string | undefined) || OSM_URL;
@@ -386,11 +385,12 @@ function SvgMap({ stations, track, runs, box, junctions, detail, serviceDate, on
 }
 
 function MapLegend() {
-  const { live } = useMode();
   return (
+    <details className="legend-fold">
+    <summary>Key</summary>
     <div className="legend geo-legend">
       <div className="legend-group" aria-label="Colour shows delay">
-        <span className="legend-title">Delay, min late</span>
+        <span className="legend-title">Min late</span>
         <span className="delay-scale">
           {DELAY_STOPS.map((d) => (
             <span key={d.label} className="delay-step">
@@ -401,35 +401,36 @@ function MapLegend() {
         </span>
       </div>
       <div className="legend-group">
-        <span className="legend-title">Marker shows how recent the last report is</span>
+        <span className="legend-title">Last report</span>
         <ul className="tier-legend">
           {TIERS.filter((t) => t !== "EXCEPTION").map((t) => (
             <li key={t} title={tierStyle(t).meaning}>
               <TierGlyph tier={t} delay={t === "DARK" ? null : 20} />
               <span>
-                <b>{tierStyle(t).label}</b> {t === "FRESH" ? "solid" : t === "AGING" ? "outlined" : t === "STALE" ? "dashed" : "grey, no ETA"}
+                {tierStyle(t).label}
               </span>
             </li>
           ))}
         </ul>
       </div>
       <div className="legend-group">
-        <span className="legend-title">Where the lines come from</span>
+        <span className="legend-title">Map</span>
         <ul className="tier-legend">
           <li>
             <span className="tilde" aria-hidden="true">~</span>
-            <span>{live ? "positions estimated between reports" : "positions estimated between reports, not GPS"}</span>
+            <span>estimated position</span>
           </li>
           <li>
             <span className="geo-legend-line" aria-hidden="true" />
-            <span>track drawn as straight lines between stations</span>
+            <span>straight-line track</span>
           </li>
           <li>
-            <span>Station locations: datameet (CC0)</span>
+            <span>Stations: datameet (CC0)</span>
           </li>
         </ul>
       </div>
     </div>
+    </details>
   );
 }
 
@@ -463,11 +464,8 @@ export default function MapView({ info, version, runVersions, detail, onDetail }
     <div className="explore-grid">
       <section className="twin-wrap geo-wrap" aria-labelledby="map-h">
         <div className="twin-head">
-          <h1 id="map-h">Vijayawada corridor map</h1>
-          <p className="muted">
-            {runs.length} trains placed on the map. Positions are estimated between reports. Select a train for its stops, or a station
-            for its arrivals.
-          </p>
+          <h1 id="map-h">Vijayawada corridor</h1>
+          <p className="muted">{runs.length} trains</p>
         </div>
         {geoStations.error && <ErrorNote error={`Could not load station locations: ${geoStations.error}`} />}
         {geoRuns.error && <ErrorNote error={`Could not load trains: ${geoRuns.error}`} />}
@@ -520,8 +518,7 @@ export default function MapView({ info, version, runVersions, detail, onDetail }
           )}
           {!detail && (
             <div className="panel empty">
-              <h2>Nothing selected</h2>
-              <p className="muted">Pick a train on the map for its stops and ETAs, or a station for its arrivals board.</p>
+              <p className="muted">Pick a train or a station.</p>
             </div>
           )}
         </PanelBoundary>

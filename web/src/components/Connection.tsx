@@ -73,7 +73,9 @@ export function ConnectionCard({ inboundRunId, runs = [], defaultStation, headin
 
   return (
     <section className="conn-card" aria-labelledby={`${uid}-h`}>
-      <h3 id={`${uid}-h`}>{heading}</h3>
+      <h3 id={`${uid}-h`} className={heading ? undefined : "sr-only"}>
+        {heading || "Check a connection"}
+      </h3>
       <form className="conn-form" onSubmit={submit}>
         {!inboundRunId && (
           <label>
@@ -133,7 +135,7 @@ export function ConnectionCard({ inboundRunId, runs = [], defaultStation, headin
   );
 }
 
-export function ConnectionResult({ view, at, inNo, outNo }: { view: ConnectionView; at: string; inNo: string; outNo: string }) {
+export function ConnectionResult({ view, inNo, outNo }: { view: ConnectionView; at: string; inNo: string; outNo: string }) {
   const { serviceDate } = useRider();
   const st = connectionStyle(view.label);
   return (
@@ -148,7 +150,7 @@ export function ConnectionResult({ view, at, inNo, outNo }: { view: ConnectionVi
         </div>
       </div>
       <p className="conn-sub">
-        {inNo} into {outNo} at {view.station}, {view.walk_min} min to change. As of {formatIST(at, serviceDate)} IST.{" "}
+        {inNo} → {outNo} at {view.station}, {view.walk_min} min to change{" "}
         <TierBadge tier={view.tier} />
       </p>
       <ConnectionTimeline view={view} inNo={inNo} outNo={outNo} />
@@ -163,7 +165,6 @@ export function ConnectionResult({ view, at, inNo, outNo }: { view: ConnectionVi
         </div>
       </dl>
       <p className={`conn-prob${view.basis === "paired_history" ? " is-paired" : ""}`}>{probabilityText(view)}</p>
-      {view.explanation && <p className="small">{view.explanation}</p>}
       {view.backups.length > 0 && (
         <div className="backups">
           <h4>If you miss it</h4>
@@ -221,9 +222,8 @@ export function ConnectionTimeline({ view, inNo, outNo }: { view: ConnectionView
         </text>
         <line x1={g.gap.x0} x2={g.gap.x1} y1={39} y2={39} className={g.gap.positive ? "tl-gap-ok" : "tl-gap-bad"} />
       </svg>
-      <figcaption className="muted small">
-        Solid bars: 80% windows. Striped: your {view.walk_min} min to change, counted from the late end of the arrival window. Tick on
-        the departure bar: timetable. Line between them: worst-case {g.gap.positive ? "slack" : "overlap"}.
+      <figcaption className="sr-only">
+        Bars are likely time ranges; the striped part is your {view.walk_min} min to change.
       </figcaption>
     </figure>
   );

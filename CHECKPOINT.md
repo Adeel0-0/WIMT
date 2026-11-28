@@ -331,3 +331,19 @@ After approval + key: build adapter (tle/ingest/railradar.py) with fixture tests
 - Not verified: forced network failure on search, replay-session error banner, WebGL→SVG map fallback, OS reduced-motion emulation, screen reader. Times remain 24-hour IST.
 - Running: lake API preview `tle-api-lake` (port 8000) left running for the owner. Mock Vite `wimt-web-mock` (5217) stopped at hand-off.
 - Next: owner review in the browser; then commit on `codex/wimt-ui-refresh` if approved (remote is still named TLE-OLS; nothing pushed).
+
+## UI simplification (2026-11-28, branch claude/ui-design-simplification-33212a, base e1f99ec)
+- Goal (user): far less text, minimal straightforward UI; Live/Replay bars were too complicated.
+- Done (uncommitted): one-row session strip (`LiveBar.tsx`, `ReplayBar.tsx`): Live = tag, day, clock, conn dot,
+  "Past days"; warning line only on no-key/limit. Replay = tag, day select, clock, play, speed select, slider.
+  Header lost the duplicate "Find a train" button; theme is icon-only; footer one line. Track list rows are
+  "A → B / delay / ETA"; train panel shows a big ETA, "Likely lo–hi", "N min later · Sched."; dropped
+  carry-forward/reasons/table note; tool labels shortened. CSS appended at end of styles.css ("minimal pass").
+- Checks: `npx tsc -b` clean; `npx vitest run` 101 passed (LiveBar tests updated). Browser-checked replay
+  desktop+phone, live, live-exhausted via `?mock=live*`; no console errors.
+- Pass 2 (same day): Explore line/map — one-line headers, legends folded under "Key", short empty states;
+  Connections — one-line intro, no timeline caption/explanation paragraph; Hold — "What-if" pill, no
+  "Binding constraint" column; Model performance — three headline figures, one table, rest under "More detail".
+  Restored .speeds CSS (pass 1 had removed it; minute pickers rely on it).
+- Checks after pass 2: tsc clean; vitest 101 passed; browser-checked every tab at 1280 and 375.
+- Not done: nothing committed.

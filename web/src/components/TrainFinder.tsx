@@ -42,7 +42,7 @@ export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFin
   const invalid = msg?.kind === "error";
   return (
     <form className="finder" role="search" aria-label="Find a train" onSubmit={submit} noValidate>
-      <label htmlFor="train-q" className="finder-label">
+      <label htmlFor="train-q" className="finder-label sr-only">
         Train number
       </label>
       <div className="finder-row">
@@ -52,7 +52,7 @@ export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFin
           type="search"
           inputMode="numeric"
           autoComplete="off"
-          placeholder="e.g. 12712"
+          placeholder="Train number, e.g. 12712"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-describedby="train-q-day train-q-msg"
@@ -63,7 +63,7 @@ export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFin
           {busy ? "Finding…" : "Find"}
         </button>
       </div>
-      <p id="train-q-day" className="finder-day muted small">
+      <p id="train-q-day" className="sr-only">
         {live ? `Today's run, ${dayFmt.format(new Date(day + "T00:00:00Z"))}` : `Runs on ${dayFmt.format(new Date(day + "T00:00:00Z"))}, the replay day`}
       </p>
       <p id="train-q-msg" className={`finder-msg${invalid ? " is-error" : ""}`} role="status">
