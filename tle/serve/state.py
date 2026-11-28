@@ -6,6 +6,9 @@ indexes it per run so the engine can answer "what was known at instant `at`" in 
 Point-in-time rules (same as training, tle/features/build.py):
   * Evidence = observations with reported == True and event in (ARR, DEP).
   * An observation is usable at `at` iff occurred_at + LAG <= at (contract LAG = 2 min).
+    With `use_available_at=True` (live mode, tle/live/contract.py) it is usable iff
+    max(occurred_at + LAG, available_at) <= at; per run the availability is a running maximum
+    in evidence order, because each evidence row's features depend on the rows before it.
   * The evidence sequence (d_last, d_prev, n_reported_so_far, dwell_over_min, ...) is computed
     once with the SHARED builder function `evidence_sequence`; every row only depends on rows
     before it, so the usable prefix at `at` is exactly what was known then.
@@ -66,9 +69,14 @@ class RunMeta:
 class LakeState:
     """Replay-window data, indexed per run. Immutable after construction."""
 
-    def __init__(self, lake: Path, source: str, load_days: tuple[date, date], *, log=None):
+    def __init__(self, lake: Path, source: str, load_days: tuple[date, date], *, log=None,
+                 use_available_at: bool = False):
         t0 = time.perf_counter()
         self.lake, self.source, self.load_days = Path(lake), source, load_days
+        self.use_available_at = use_available_at
+        obs_cols = ["run_id", "seq", "event", "occurred_at", "delay_min"]
+        if use_available_at:
+            obs_cols.append("available_at")
         src = [source]
         sched = (
             scan(self.lake, "schedule_rev", dates=load_days, sources=src)
@@ -83,7 +91,7 @@ class LakeState:
             scan(self.lake, "observation", dates=load_days, sources=src)
             .filter(pl.col("reported").fill_null(False) & pl.col("event").is_in(["ARR", "DEP"])
                     & pl.col("occurred_at").is_not_null())
-            .select("run_id", "seq", "event", "occurred_at", "delay_min")
+            .select(obs_cols)
             .collect()
         )
         exc = (
@@ -106,8 +114,12 @@ class LakeState:
         self.sched_idx = _ranges(self.sched["run_id"])
         self.ev_idx = _ranges(self.ev["run_id"])
         self.obs_idx = _ranges(self.obs["run_id"])
-        self.ev_avail = (self.ev["occurred_at"].dt.epoch("ms").to_numpy() + LAG_MS).astype(np.int64)
-        self.obs_avail = (self.obs["occurred_at"].dt.epoch("ms").to_numpy() + LAG_MS).astype(np.int64)
+        if use_available_at:
+            self.ev_avail = _live_avail(self.ev)
+            self.obs_avail = _live_avail(self.obs)
+        else:
+            self.ev_avail = (self.ev["occurred_at"].dt.epoch("ms").to_numpy() + LAG_MS).astype(np.int64)
+            self.obs_avail = (self.obs["occurred_at"].dt.epoch("ms").to_numpy() + LAG_MS).astype(np.int64)
         # Compact numpy columns for fast scalar access (python object lists would cost ~2 GB).
         self._ev_seq = self.ev["seq"].to_numpy()
         self._ev_dep = (self.ev["event"] == "DEP").to_numpy()
@@ -201,6 +213,19 @@ class LakeState:
             if ev not in d:
                 d[ev] = from_ms(int(self._obs_occ[i]))
         return out
+
+
+def _live_avail(df: pl.DataFrame) -> np.ndarray:
+    """Per-row availability (epoch ms) for live data: max(occurred_at + LAG, available_at),
+    then a running max per run in the frame's order (sorted by run_id, occurred_at), so the
+    arrays stay sorted within each run (searchsorted) and a row never becomes usable before
+    the rows it follows. A null available_at falls back to occurred_at + LAG."""
+    if df.height == 0:
+        return np.zeros(0, dtype=np.int64)
+    occ = pl.col("occurred_at").dt.epoch("ms") + LAG_MS
+    av = pl.max_horizontal(occ, pl.col("available_at").dt.epoch("ms"))
+    out = df.select(av.cum_max().over("run_id").alias("_a"))["_a"]
+    return out.to_numpy().astype(np.int64)
 
 
 def _ranges(col: pl.Series) -> dict[str, tuple[int, int]]:

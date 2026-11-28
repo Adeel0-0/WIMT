@@ -1,0 +1,6 @@
+{
+  "_provenance": "Envelope and code from railradar.in/docs/errors; message INVENTED (C34).",
+  "success": false,
+  "error": {"code": "TOO_MANY_REQUESTS", "message": "Rate limit exceeded"},
+  "meta": {"timestamp": "2026-11-26T09:00:00+05:30", "traceId": "00000000-0000-0000-0000-000000000004"}
+}

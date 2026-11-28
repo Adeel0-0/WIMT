@@ -3,14 +3,16 @@ import { forwardRef, useState, type FormEvent } from "react";
 const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 
 interface Props {
-  /** IST service day (YYYY-MM-DD) the lookup runs against: the replay's current day. */
+  /** IST service day (YYYY-MM-DD) the lookup runs against: the replay's current day, or today in LIVE mode. */
   day: string;
-  /** Resolves to an error message, or null when the run was found and opened. */
-  onFind: (no: string, day: string) => Promise<string | null>;
+  /** Resolves to an error message, or null when the run was found and opened. `progress` updates the status line. */
+  onFind: (no: string, day: string, progress?: (text: string) => void) => Promise<string | null>;
+  /** LIVE mode: the lookup is for today and may fetch live data. */
+  live?: boolean;
 }
 
-/** Train-number lookup on the replay day (the existing /trains/{no}/runs lookup). */
-export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFinder({ day, onFind }, ref) {
+/** Train-number lookup on the replay day, or today in LIVE mode (the existing /runs/find lookup, then a live fetch). */
+export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFinder({ day, onFind, live = false }, ref) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; kind: "error" | "info" } | null>(null);
@@ -30,7 +32,7 @@ export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFin
     setBusy(true);
     setMsg({ text: `Looking for ${no}…`, kind: "info" });
     try {
-      const err = await onFind(no, day);
+      const err = await onFind(no, day, (text) => setMsg({ text, kind: "info" }));
       setMsg(err ? { text: err, kind: "error" } : null);
     } finally {
       setBusy(false);
@@ -62,7 +64,7 @@ export const TrainFinder = forwardRef<HTMLInputElement, Props>(function TrainFin
         </button>
       </div>
       <p id="train-q-day" className="finder-day muted small">
-        Runs on {dayFmt.format(new Date(day + "T00:00:00Z"))}, the replay day
+        {live ? `Today's run, ${dayFmt.format(new Date(day + "T00:00:00Z"))}` : `Runs on ${dayFmt.format(new Date(day + "T00:00:00Z"))}, the replay day`}
       </p>
       <p id="train-q-msg" className={`finder-msg${invalid ? " is-error" : ""}`} role="status">
         {msg?.text ?? ""}

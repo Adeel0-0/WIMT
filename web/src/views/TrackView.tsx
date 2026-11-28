@@ -3,6 +3,7 @@ import type { ReplayInfo, RunSummary } from "../types";
 import { useApi, useLoad } from "../hooks";
 import { useRider } from "../rider";
 import { useStationNames } from "../stationNames";
+import { useMode } from "../mode";
 import { formatDelay, formatIST, istDate } from "../lib/time";
 import { tierStyle } from "../lib/tier";
 import { ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
@@ -16,9 +17,9 @@ interface Props {
   runVersions: Record<string, number>;
   detail: Detail;
   onDetail: (d: Detail) => void;
-  /** IST day the replay is on (lookup day). */
+  /** IST day the replay (or, in LIVE mode, today) is on: the lookup day. */
   day: string;
-  onFind: (no: string, day: string) => Promise<string | null>;
+  onFind: (no: string, day: string, progress?: (text: string) => void) => Promise<string | null>;
 }
 
 /** Track: find your train first, then pick the stop you care about. */
@@ -26,6 +27,7 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
   const api = useApi();
   const rider = useRider();
   const nameOf = useStationNames();
+  const { live } = useMode();
   const codes = info.corridor.map((c) => c.station);
   const atT = rider.at;
   const runs = useLoad((s) => api.corridorRuns(codes, atT, s), [api, atT, version]);
@@ -37,7 +39,7 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
     <div className={`track${runId ? " has-run" : ""}`}>
       <section className="track-find" aria-labelledby="find-h">
         <h1 id="find-h">Find a train</h1>
-        <TrainFinder ref={searchRef} day={day} onFind={onFind} />
+        <TrainFinder ref={searchRef} day={day} onFind={onFind} live={live} />
         <p className="browse">
           No number to hand? <a href="#/line">Browse the corridor</a> or <a href="#/map">open the map</a>.
         </p>
@@ -45,7 +47,7 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
         <h2 className="list-h">On the Vijayawada corridor now</h2>
         {runs.error && <ErrorNote error={`Could not load trains: ${runs.error}`} />}
         {!runs.data && !runs.error && <p className="muted small pending">Loading trains…</p>}
-        {runs.data && runList.length === 0 && <p className="muted small">No trains on the corridor at this replay time.</p>}
+        {runs.data && runList.length === 0 && <p className="muted small">{live ? "No trains on the corridor right now." : "No trains on the corridor at this replay time."}</p>}
         {runList.length > 0 && (
           <ul className="run-list">
             {runList.map((r) => (

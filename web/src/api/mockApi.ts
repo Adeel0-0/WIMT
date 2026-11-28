@@ -27,6 +27,8 @@ import {
 } from "../mock/rider";
 import scoreboardJson from "../mock/scoreboard_v2.json";
 import { LAG_STRESS_V2 } from "../mock/lagStress";
+import { mockLiveFetch, mockMode, mockNotYetInLake } from "../mock/live";
+import { resolveMode } from "../lib/live";
 
 const later = <T>(f: () => T): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -44,7 +46,11 @@ export const mockApi: Api = {
   info: () => later(() => MOCK_INFO),
   corridor: (s) => later(() => MOCK_CORRIDOR.filter((c) => s.includes(c.station))),
   corridorRuns: (_s, at) => later(() => mockCorridorRuns(at)),
-  findRun: (no, date) => later(() => mockFindRun(no, date)),
+  findRun: (no, date) =>
+    later(() => {
+      if (mockNotYetInLake(no)) throw new Error("404 no such run");
+      return mockFindRun(no, date);
+    }),
   run: (id, at) => later(() => mockRunView(id, at)),
   history: (id, seq, at) => later(() => mockHistory(id, seq, at)),
   board: (code, at, w = 120) => later(() => mockBoard(code, at, w)),
@@ -78,4 +84,7 @@ export const mockApi: Api = {
   geoStations: (s) => later(() => mockGeoStations(s)),
   geoTrack: (s) => later(() => mockGeoTrack(s)),
   geoRuns: (s, at) => later(() => mockGeoRuns(s, at)),
+  // Phase 8: replay unless VITE_MOCK_MODE=live (or ?mock=live); see mock/liveMode.ts.
+  mode: () => resolveMode(() => later(mockMode)),
+  liveFetch: (no) => new Promise((res) => setTimeout(() => res(mockLiveFetch(no)), 700)),
 };

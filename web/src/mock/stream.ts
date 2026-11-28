@@ -2,6 +2,7 @@
 import type { CrowdReport, ReplaySession, StreamEvent, StreamEventType } from "../types";
 import { MOCK_INFO, mockCorridorRuns } from "./engine";
 import { mockAlertTick } from "./rider";
+import { MOCK_LIVE } from "./liveMode";
 
 interface Clock {
   at: number; // replay ms at wall anchor
@@ -36,7 +37,9 @@ export function mockPushCrowd(session: string | null | undefined, r: CrowdReport
 
 export function mockCreateSession(start: string, speed: number, paused = false): ReplaySession {
   const id = `mock-${++n}`;
-  const c: Clock = { at: Date.parse(start), anchor: Date.now(), speed, paused };
+  const c: Clock = MOCK_LIVE
+    ? { at: Date.now(), anchor: Date.now(), speed: 1, paused: false }
+    : { at: Date.parse(start), anchor: Date.now(), speed, paused };
   sessions.set(id, c);
   return view(id, c);
 }
@@ -44,6 +47,8 @@ export function mockCreateSession(start: string, speed: number, paused = false):
 export function mockPatchSession(id: string, patch: { at?: string; speed?: number; paused?: boolean }): ReplaySession {
   const c = sessions.get(id);
   if (!c) throw new Error("404 session");
+  // like the server in LIVE mode: sessions follow the wall clock (HTTP 409 on seek/pause/speed)
+  if (MOCK_LIVE) throw new Error("409 live sessions follow the wall clock");
   c.at = patch.at ? Date.parse(patch.at) : now(c);
   c.anchor = Date.now();
   if (patch.speed !== undefined) c.speed = patch.speed;

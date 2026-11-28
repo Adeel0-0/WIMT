@@ -3,9 +3,14 @@
     create_app(engine=None)  ->  FastAPI
 
 Engine selection when `engine` is None happens at startup (lifespan), from env:
-  TLE_ENGINE=fake (default) | lake   and   TLE_LAKE=data/lake
-`lake` imports `tle.serve.engine.LakeEngine` lazily; if that fails the app logs a warning
-and falls back to `FakeEngine`, so it always boots. `/readyz` is 503 until an engine is set.
+  TLE_ENGINE=fake (default) | lake | live   and   TLE_LAKE=data/lake
+`lake` imports `tle.serve.engine.LakeEngine` lazily, `live` imports `tle.serve.live.LiveEngine`
+(Phase 8: wall clock, railradar_live, yesterday+today IST, background refresh every
+TLE_LIVE_REFRESH_S seconds, default 45); if that fails the app logs a warning and falls back
+to `FakeEngine`, so it always boots. In live mode replay sessions get a wall clock and
+seek/pause/speed changes answer 409. TLE_LIVE_COLLECT=1 also starts the RailRadar collector
+in-process (tle.live.collector, needs RAILRADAR_API_KEY); without it /live/fetch answers
+"no_key"/"error". `/readyz` is 503 until an engine is set.
 Static `web/dist` (or TLE_WEB_DIST / `static_dir`) is served at "/" with SPA fallback.
 """
 from __future__ import annotations
@@ -17,10 +22,10 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from tle.api.replay import SessionManager
+from tle.api.replay import LiveClockError, SessionManager
 from tle.api.routes.v1 import router as v1_router
 from tle.serve.contract import ServeEngine
 
@@ -31,7 +36,14 @@ CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 def load_engine(kind: str | None = None) -> ServeEngine:
     kind = (kind or os.environ.get("TLE_ENGINE") or "fake").lower()
-    if kind == "lake":
+    if kind == "live":
+        try:
+            from tle.serve.live import LiveEngine  # noqa: PLC0415 — lazy on purpose
+            return LiveEngine(Path(os.environ.get("TLE_LAKE", "data/lake")))
+        except Exception:  # noqa: BLE001 — any failure falls back so the app still boots
+            log.warning("TLE_ENGINE=live but LiveEngine could not be loaded; using FakeEngine",
+                        exc_info=True)
+    elif kind == "lake":
         try:
             from tle.serve.engine import LakeEngine  # noqa: PLC0415 — lazy on purpose
             engine = LakeEngine(Path(os.environ.get("TLE_LAKE", "data/lake")))
@@ -45,15 +57,84 @@ def load_engine(kind: str | None = None) -> ServeEngine:
     return FakeEngine()
 
 
+def engine_mode(engine) -> str:
+    """Return "live" for a LiveEngine; every other engine (LakeEngine, FakeEngine) is "replay"."""
+    return "live" if getattr(engine, "mode", "replay") == "live" else "replay"
+
+
+def _start_live(app: FastAPI) -> None:
+    """Live mode: wall-clock sessions, background refresh, optional in-process collector."""
+    engine = app.state.engine
+    app.state.sessions.live = engine_mode(engine) == "live"
+    if not app.state.sessions.live:
+        return
+    start = getattr(engine, "start_refresh", None)
+    if callable(start) and app.state.live_refresh:
+        start(float(os.environ.get("TLE_LIVE_REFRESH_S", "45")))
+    if os.environ.get("TLE_LIVE_COLLECT") == "1" and app.state.collector is None:
+        app.state.collector = _start_collector(engine)
+
+
+def _start_collector(engine):
+    """Start the C35 collector in-process (daemon thread running `Collector.run_forever`).
+    Its modules are written by other cards; any import/constructor mismatch is logged and the
+    app boots without a collector. Do not also run jobs/collector.py against the same budget."""
+    import threading  # noqa: PLC0415
+
+    from tle.live.contract import ENV_KEY, LiveConfig  # noqa: PLC0415
+
+    key = os.environ.get(ENV_KEY)
+    if not key:
+        log.warning("TLE_LIVE_COLLECT=1 but %s is not set; collector not started", ENV_KEY)
+        return None
+    try:
+        from tle.live.budget import DailyBudget  # noqa: PLC0415
+        from tle.live.client import HttpRailRadarClient  # noqa: PLC0415
+        from tle.live.collector import Collector  # noqa: PLC0415
+
+        try:
+            client = HttpRailRadarClient(api_key=key)
+        except TypeError:
+            client = HttpRailRadarClient(key)
+        config = LiveConfig.from_env()
+        state = Path(os.environ.get("TLE_LIVE_BUDGET_STATE", ROOT / "data" / "live" / "budget_state.json"))
+        collector = Collector(client, DailyBudget(config, state),
+                              Path(getattr(engine, "lake", None) or os.environ.get("TLE_LAKE", "data/lake")),
+                              config, secrets=(key,))
+        stop = threading.Event()
+        collector._api_stop = stop    # used by _stop_live
+        threading.Thread(target=collector.run_forever, args=(stop,), name="tle-live-collector",
+                         daemon=True).start()
+        log.info("live collector started in-process")
+        return collector
+    except Exception:  # noqa: BLE001
+        log.warning("live collector could not be started; continuing without it", exc_info=True)
+        return None
+
+
+def _stop_live(app: FastAPI) -> None:
+    stop = getattr(app.state.collector, "_api_stop", None)
+    if stop is not None:
+        stop.set()
+    fn = getattr(app.state.engine, "stop_refresh", None)
+    if callable(fn):
+        try:
+            fn()
+        except Exception:  # noqa: BLE001 — never block shutdown
+            log.exception("live refresh stop failed")
+
+
 def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | None = None,
                reports_dir: Path | str | None = None, tick_s: float = 1.0,
-               heartbeat_s: float = 15.0) -> FastAPI:
+               heartbeat_s: float = 15.0, live_refresh: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if app.state.engine is None:
             app.state.engine = await run_in_threadpool(load_engine)
             log.info("engine ready: %s", _engine_name(app.state.engine))
+        _start_live(app)
         yield
+        _stop_live(app)
         # Persist the write-once forecast ledger (LakeEngine only) on shutdown.
         flush = getattr(app.state.engine, "flush_ledger", None)
         if callable(flush):
@@ -65,17 +146,23 @@ def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | No
 
     app = FastAPI(title="Rail ETA API", version="0.4.0", lifespan=lifespan)
     app.state.engine = engine
-    app.state.sessions = SessionManager()
+    app.state.sessions = SessionManager(live=engine_mode(engine) == "live" if engine else False)
+    app.state.collector = None          # in-process live collector (TLE_LIVE_COLLECT=1)
+    app.state.live_refresh = live_refresh
     app.state.reports_dir = Path(reports_dir or os.environ.get("TLE_REPORTS", ROOT / "reports"))
     app.state.tick_s, app.state.heartbeat_s = tick_s, heartbeat_s
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=False,
                        allow_methods=["*"], allow_headers=["*"])
     app.include_router(v1_router)
+
+    @app.exception_handler(LiveClockError)
+    async def _live_clock_conflict(request, exc: LiveClockError):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
     # Phase 5 rider routers (one module per card). Missing modules are skipped so the app
     # always boots while cards are in progress.
     import importlib  # noqa: PLC0415
 
-    for mod in ("connections", "alerts", "chat", "crowd", "geo"):
+    for mod in ("connections", "alerts", "chat", "crowd", "geo", "live"):
         try:
             app.include_router(importlib.import_module(f"tle.api.routes.{mod}").router)
         except ModuleNotFoundError as e:
@@ -96,7 +183,7 @@ def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | No
         if app.state.engine is None:
             raise HTTPException(503, "engine not loaded")
         return {"status": "ready", "engine": _engine_name(app.state.engine),
-                "sessions": len(app.state.sessions)}
+                "mode": engine_mode(app.state.engine), "sessions": len(app.state.sessions)}
 
     # Prometheus /metrics (C26). Registered before the SPA catch-all so it is not shadowed.
     from tle.api.metrics import install_metrics  # noqa: PLC0415

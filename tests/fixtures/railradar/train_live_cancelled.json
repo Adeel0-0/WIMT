@@ -1,0 +1,20 @@
+{
+  "_provenance": "INVENTED (C34): cancelled run; exception item fields (type) are a guess.",
+  "success": true,
+  "data": {
+    "trainNumber": "12805",
+    "trainName": "Janmabhoomi Express",
+    "startDate": "2026-11-25",
+    "lastUpdatedAt": "2026-11-25T04:00:00+05:30",
+    "status": "cancelled",
+    "train": {"number": "12805", "name": "Janmabhoomi Express", "type": "Superfast Express"},
+    "isLive": false,
+    "currentLocation": null,
+    "route": [
+      {"sequence": 1, "stationCode": "VSKP", "isHalt": true, "status": "cancelled", "scheduledDeparture": "2026-11-25T06:20:00+05:30", "departureDay": 1},
+      {"sequence": 2, "stationCode": "SC", "isHalt": true, "status": "cancelled", "scheduledArrival": "2026-11-25T19:15:00+05:30", "arrivalDay": 1}
+    ],
+    "exceptions": [{"type": "cancelled", "reason": "operational"}]
+  },
+  "meta": {"traceId": "00000000-0000-0000-0000-000000000002", "timestamp": "2026-11-25T04:00:05+05:30", "source": "hybrid"}
+}

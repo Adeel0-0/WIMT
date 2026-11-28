@@ -246,8 +246,28 @@ assistant, alerts, etc. User wants **as much Indian data as possible**; preproce
   seqnet instead of GNN, ablation outcomes, policy defaults, deployment status, open items).
   Republished to https://claude.ai/artifact/RBwVNy4FDnUqqMts8dBnca. NOT committed to git.
 
+## Phase 8 live mode — IN PROGRESS (user approved 2026-11-28)
+- Integrator wrote `tle/live/contract.py` + `tle/live/__init__.py`; board Phase 8 in docs/BOARD.md.
+- Running agents (background): C34 RailRadar client+adapter, C35 budget+collector, C36 LiveEngine +
+  live API mode, C37 web LIVE mode, C38 live scoring + current-champion scoreboard.
+- If lost: re-read docs/BOARD.md scopes; check docs/handoffs/C34..C38.md for finished cards.
+- ALL MERGED (C34–C39), see docs/BOARD.md Phase 8. Suite 382 py + 101 web, build OK,
+  live browser check done without a key. Committed on branch `phase8-live-mode`.
+- Run live: `uv run python -m tle.api --engine live` (+ `TLE_LIVE_COLLECT=1` to collect in-process)
+  or `uv run python jobs/collector.py` separately (not both: shared budget file).
+  Sandbox key config: TLE_LIVE_DAILY_BUDGET=20 TLE_LIVE_DETAIL_CAP=5 TLE_LIVE_HUBS=BZA TLE_LIVE_BOARD_MIN=60.
+- NEXT: user puts RAILRADAR_API_KEY in .env → integrator runs `jobs/collector.py --dry-run`, then
+  `--once`, checks real JSON vs fixtures (docs/handoffs/C34.md list), fixes adapter, browser check.
+
+## Live mode plan (2026-11-28)
+- User: app must give TODAY's ETA, not replays. Plan in `docs/live-mode-plan.md`
+  (RailRadar station boards + on-demand train live, quota-aware collector, LiveEngine with
+  WallClock, LIVE UI mode, next-day NTES scoring of live forecasts, domain-shift guard).
+- Blocked on user: RailRadar account + sandbox key (`RAILRADAR_API_KEY` in .env).
+- Also found: Model performance page still shows lgbm_q_v2 numbers (stale after promotion).
+
 ## Next concrete step
-User decisions listed under Phase 6/7 (GitHub + HF repo, keys, Docker upgrade, weather).
+After approval + key: build adapter (tle/ingest/railradar.py) with fixture tests.
 
 ## WIMT UI review (2026-11-28)
 

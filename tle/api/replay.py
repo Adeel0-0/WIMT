@@ -4,6 +4,11 @@ A session owns the clock, an SSE event-id counter, a ring buffer of the last 500
 events (for `Last-Event-ID` resume) and the last state each stream computed. Sessions
 expire after 2 h idle; at most 20 live at once (when full, the least recently used one
 is evicted so page reloads never lock a developer out).
+
+Live mode (card C36): when `SessionManager.live` is True (set by the app for a LiveEngine),
+sessions get a `LiveClock`: wall time, speed 1, never paused. Requested start/speed/paused at
+creation are ignored; a later seek / pause / speed change raises `LiveClockError`, which the
+app maps to HTTP 409.
 """
 from __future__ import annotations
 
@@ -24,10 +29,45 @@ MAX_SESSIONS = 20
 RING_SIZE = 500
 
 
+class LiveClockError(RuntimeError):
+    """A replay-only clock operation was attempted on a live session (API -> 409)."""
+
+
+class LiveClock:
+    """Wall-clock session clock for live mode: speed 1, cannot seek or pause."""
+
+    paused = False
+
+    def __init__(self, now_fn=None):
+        self._now = now_fn or (lambda: datetime.now(UTC))
+
+    def now(self) -> datetime:
+        t = self._now()
+        return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)
+
+    @property
+    def speed(self) -> float:
+        return 1.0
+
+    @speed.setter
+    def speed(self, value: float) -> None:
+        if value != 1.0:
+            raise LiveClockError("live session: the clock runs at real time; speed cannot be changed")
+
+    def seek(self, t: datetime) -> None:
+        raise LiveClockError("live session: the clock is real time; seeking is only available in replay mode")
+
+    def pause(self) -> None:
+        raise LiveClockError("live session: the clock is real time; pausing is only available in replay mode")
+
+    def resume(self) -> None:   # never paused: nothing to resume
+        return None
+
+
 @dataclass
 class Session:
     id: str
-    clock: ReplayClock
+    clock: ReplayClock | LiveClock
     last_used: float
     seq: int = 0
     ring: deque = field(default_factory=lambda: deque(maxlen=RING_SIZE))  # (id, event, data)
@@ -57,8 +97,10 @@ class Session:
 
 class SessionManager:
     def __init__(self, ttl_s: float = IDLE_TTL_S, max_sessions: int = MAX_SESSIONS,
-                 monotonic=time.monotonic):
+                 monotonic=time.monotonic, *, live: bool = False, now_fn=None):
         self.ttl_s, self.max_sessions, self._mono = ttl_s, max_sessions, monotonic
+        self.live = live              # live mode: new sessions get a LiveClock
+        self.now_fn = now_fn          # wall-time source for LiveClock (tests)
         self._sessions: dict[str, Session] = {}
         self._lock = threading.Lock()
 
@@ -79,8 +121,9 @@ class SessionManager:
                 lru = min(self._sessions.values(), key=lambda s: s.last_used)
                 log.info("replay session limit reached; evicting %s", lru.id)
                 del self._sessions[lru.id]
-            sess = Session(id=secrets.token_urlsafe(9), clock=ReplayClock(start, speed, paused=paused),
-                           last_used=self._mono())
+            clock = (LiveClock(self.now_fn) if self.live
+                     else ReplayClock(start, speed, paused=paused))
+            sess = Session(id=secrets.token_urlsafe(9), clock=clock, last_used=self._mono())
             self._sessions[sess.id] = sess
             return sess
 

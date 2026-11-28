@@ -4,6 +4,7 @@ import { useApi } from "../hooks";
 import { useRider } from "../rider";
 import { chatProblem, toolChip, type ChatProblem } from "../lib/chat";
 import { formatIST } from "../lib/time";
+import { useMode } from "../mode";
 
 interface Turn extends ChatMessage {
   tools?: ToolCall[];
@@ -14,6 +15,7 @@ interface Turn extends ChatMessage {
 export function ChatDrawer({ onClose, prefill = "" }: { onClose: () => void; prefill?: string }) {
   const api = useApi();
   const { at, sessionId, serviceDate } = useRider();
+  const { live } = useMode();
   const ref = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -77,7 +79,11 @@ export function ChatDrawer({ onClose, prefill = "" }: { onClose: () => void; pre
       <header className="panel-head">
         <div>
           <h2 id="chat-h">Ask about a train</h2>
-          <p className="muted small">Answers come only from the {api.mock ? "sample" : "replay"} ETA data, as of the replay clock ({formatIST(at, serviceDate)} IST).</p>
+          <p className="muted small">
+            {live
+              ? `Answers come only from today's ${api.mock ? "sample " : ""}live ETA data, as of ${formatIST(at, serviceDate)} IST.`
+              : `Answers come only from the ${api.mock ? "sample" : "replay"} ETA data, as of the replay clock (${formatIST(at, serviceDate)} IST).`}
+          </p>
         </div>
         <button type="button" className="btn btn-quiet" onClick={onClose}>
           Close

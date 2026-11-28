@@ -8,6 +8,7 @@ import { Chip, ErrorNote, TierBadge } from "./bits";
 import { ExplainDialog } from "./ExplainDialog";
 import { StopAlertForm } from "./Alerts";
 import { ConnectionCard } from "./Connection";
+import { useMode } from "../mode";
 import { CrowdReportForm, HandoffTools } from "./RiderTools";
 
 interface Props {
@@ -66,6 +67,7 @@ function stopHint(s: StopView, sd: string): string {
 
 export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
   const api = useApi();
+  const { live } = useMode();
   const nameOf = useStationNames();
   const run = useLoad((s) => api.run(runId, at, s), [api, runId, at, runVersion]);
   const [seq, setSeq] = useState<number | null>(null);
@@ -239,7 +241,11 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
                 </p>
                 <p className="muted small">
                   {v.evidence.event === "ARR" ? "Arrived" : "Left"} {formatIST(v.evidence.at, sd)} · {formatDelay(v.evidence.delay_min)}
-                  {est?.position_inferred ? " · position between reports is estimated, not GPS" : ""}
+                  {est?.position_inferred
+                    ? live
+                      ? " · position between reports is estimated from the last report and the timetable"
+                      : " · position between reports is estimated, not GPS"
+                    : ""}
                 </p>
               </>
             ) : (

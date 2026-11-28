@@ -1,0 +1,41 @@
+{
+  "_provenance": "INVENTED (C34): shape follows the RailRadar docs sample; values made up. Overnight run with HH:MM + arrivalDay/departureDay, a non-halt PASS, an inferred departure, a stop with no day numbers, and a diversion.",
+  "success": true,
+  "data": {
+    "trainNumber": "12728",
+    "trainName": "Godavari Express",
+    "startDate": "2026-11-24",
+    "lastUpdatedAt": "2026-11-25T01:10:00+05:30",
+    "status": "running",
+    "train": {"number": "12728", "name": "Godavari Express", "type": "Superfast Express", "category": "Express"},
+    "isLive": true,
+    "trackingMode": "real-time",
+    "someFutureField": {"x": 1},
+    "delayMinutes": 9,
+    "currentLocation": {"stationCode": "KMT", "sequence": 3, "status": "departed", "distanceFromOriginKm": 210.5, "speedKmh": 72, "delayMinutes": 9, "lat": 17.2711, "lng": 80.1601},
+    "route": [
+      {"sequence": 1, "stationCode": "HYB", "stationName": "Hyderabad Decan", "isHalt": true, "status": "departed",
+       "scheduledDeparture": "22:30", "departureDay": 1, "actualDeparture": "2026-11-24T22:34:00+05:30",
+       "provenance": "observed", "delayDeparture": 4, "platform": "2", "distance": 0},
+      {"sequence": 2, "stationCode": "BG", "stationName": "Bibinagar", "isHalt": false, "status": "departed",
+       "scheduledArrival": "23:40", "arrivalDay": 1, "scheduledDeparture": "23:40", "departureDay": 1,
+       "actualDeparture": "23:47", "provenance": "observed", "distance": 45.1},
+      {"sequence": 3, "stationCode": "KMT", "stationName": "Khammam", "isHalt": true, "status": "departed",
+       "scheduledArrival": "00:20", "arrivalDay": 2, "scheduledDeparture": "00:22", "departureDay": 2,
+       "actualArrival": "2026-11-25T00:29:00+05:30", "actualDeparture": "2026-11-25T00:31:00+05:30",
+       "provenance": "observed", "departureProvenance": "inferred", "delayArrival": 9, "delayDeparture": 9,
+       "platform": "1", "distance": 210.5},
+      {"sequence": 4, "stationCode": "BZA", "stationName": "Vijayawada Jn", "isHalt": true, "status": "upcoming",
+       "scheduledArrival": "02:40", "scheduledDeparture": "02:55",
+       "expectedArrival": "2026-11-25T02:52:00+05:30", "expectedDeparture": "2026-11-25T03:04:00+05:30",
+       "provenance": "predicted", "platform": null, "distance": 350.0},
+      {"sequence": 5, "stationCode": "RJY", "stationName": "Rajahmundry", "isHalt": true, "status": "upcoming",
+       "scheduledArrival": "05:10", "arrivalDay": 2, "distance": 500.2}
+    ],
+    "exceptions": [
+      {"type": "diverted", "fromStation": "KMT", "toStation": "RJY", "reason": "track work"},
+      {"type": "rescheduled", "minutes": 30}
+    ]
+  },
+  "meta": {"traceId": "00000000-0000-0000-0000-000000000001", "timestamp": "2026-11-25T01:10:30+05:30", "executionTime": 20, "source": "hybrid"}
+}

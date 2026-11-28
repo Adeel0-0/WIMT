@@ -15,9 +15,12 @@ import type {
   Tier,
 } from "../types";
 import { EXPLAIN_NOTE } from "../types";
+import { istDate } from "../lib/time";
+import { MOCK_LIVE } from "./liveMode";
 
 const MIN = 60_000;
-export const MOCK_DAY = "2026-11-20";
+/** Replay mock: one fixed day. Live mock (VITE_MOCK_MODE=live): today in IST, so wall time has trains. */
+export const MOCK_DAY = MOCK_LIVE ? istDate(new Date().toISOString()) : "2026-11-20";
 const DAY0 = Date.parse(MOCK_DAY + "T00:00:00+05:30");
 const LAG_MIN = 2;
 
@@ -33,12 +36,20 @@ export const MOCK_CORRIDOR: CorridorStation[] = [
 ];
 const TOTAL = MOCK_CORRIDOR[MOCK_CORRIDOR.length - 1].offset_min;
 
-export const MOCK_INFO: ReplayInfo = {
-  first_day: "2026-11-14",
-  last_day: "2026-11-23",
-  default_start: new Date(DAY0 + 8 * 60 * MIN).toISOString(),
-  corridor: MOCK_CORRIDOR,
-};
+export const MOCK_INFO: ReplayInfo = MOCK_LIVE
+  ? {
+      // live server: yesterday..today (IST), sessions run on the wall clock
+      first_day: istDate(new Date(DAY0 - 12 * 60 * MIN).toISOString()),
+      last_day: MOCK_DAY,
+      default_start: new Date().toISOString(),
+      corridor: MOCK_CORRIDOR,
+    }
+  : {
+      first_day: "2026-11-14",
+      last_day: "2026-11-23",
+      default_start: new Date(DAY0 + 8 * 60 * MIN).toISOString(),
+      corridor: MOCK_CORRIDOR,
+    };
 
 function hash(s: string): number {
   let h = 2166136261;

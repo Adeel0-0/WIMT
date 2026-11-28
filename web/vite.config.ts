@@ -10,5 +10,5 @@ export default defineConfig({
   },
   // the MapLibre chunk (~815 kB) is lazy-loaded by the Map tab only
   build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 900 },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  test: { environment: "node", include: ["src/**/*.test.ts", "src/**/*.test.tsx"] },
 });

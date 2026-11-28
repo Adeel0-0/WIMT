@@ -1,14 +1,116 @@
 import { useApi, useLoad } from "../hooks";
-import type { Cell, Scoreboard, ScoreTable } from "../types";
+import type { Cell, LiveScore, Scoreboard, ScoreTable } from "../types";
 import { ATTRIBUTION } from "../types";
+import { useMode } from "../mode";
 import { ErrorNote } from "../components/bits";
 
-export const MODEL_TEXT: Record<string, string> = {
+const BASE_TEXT: Record<string, string> = {
   schedule: "Timetable only",
   carry_forward: "Carry the current delay forward",
   hist_recovery: "Usual recovery on this stretch",
-  lgbm_q: "Model (LightGBM, lgbm_q_v2)",
 };
+
+/** Method labels; the model's name comes from the scoreboard's meta.champion (fallback: meta.models.lgbm_q). */
+export function modelText(meta: Record<string, unknown>): Record<string, string> {
+  const models = (meta.models ?? {}) as Record<string, unknown>;
+  const champ = typeof meta.champion === "string" ? meta.champion : typeof models.lgbm_q === "string" ? models.lgbm_q : null;
+  return { ...BASE_TEXT, lgbm_q: champ ? `Model (LightGBM, ${champ})` : "Model (LightGBM)" };
+}
+
+const rangeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
+const rangeFmtY = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const okDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+/** "18–24 Nov 2026" from meta.split_dates.test, or null when the report does not say. */
+export function testRange(meta: Record<string, unknown>): string | null {
+  const split = (meta.split_dates ?? {}) as Record<string, unknown>;
+  const t = split.test;
+  if (!Array.isArray(t) || !okDay(t[0]) || !okDay(t[t.length - 1])) return null;
+  const a = new Date(t[0] + "T00:00:00Z");
+  const b = new Date(t[t.length - 1] + "T00:00:00Z");
+  if (t[0] === t[t.length - 1]) return rangeFmtY.format(a);
+  const sameMonth = a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear();
+  return sameMonth ? `${a.getUTCDate()}\u2013${rangeFmtY.format(b)}` : `${rangeFmt.format(a)} \u2013 ${rangeFmtY.format(b)}`;
+}
+
+const signedPct = (v: number | null | undefined) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(1)}%` : "—");
+
+/** Live days graded the next morning against NTES (C38). */
+export function LiveScoreCard({ live }: { live: LiveScore | null | undefined }) {
+  const none = !live || !live.days_scored;
+  const p = live?.pooled ?? null;
+  return (
+    <section className="sb-section sb-live" aria-labelledby="sb-live-h">
+      <h2 id="sb-live-h">Live days (graded next day against NTES)</h2>
+      {none ? (
+        <p className="sb-caption">No live days graded yet. Each morning, yesterday&apos;s live ETAs are checked against the NTES times.</p>
+      ) : (
+        <>
+          <p className="sb-caption">
+            {live!.days_scored} {live!.days_scored === 1 ? "day" : "days"} graded
+            {live!.first_day && live!.last_day ? `, ${live!.first_day} to ${live!.last_day}` : ""}. Change is model minus carry-forward;
+            negative means the model is better.{live!.note ? ` ${live!.note}` : ""}
+          </p>
+          {p && (
+            <dl className="sb-live-pooled">
+              <div>
+                <dt>Model mean error</dt>
+                <dd className="num">{num(p.mae_model)} min</dd>
+              </div>
+              <div>
+                <dt>Carry-forward mean error</dt>
+                <dd className="num">{num(p.mae_cf)} min</dd>
+              </div>
+              <div>
+                <dt>Change</dt>
+                <dd className="num">{signedPct(p.vs_cf_pct)}</dd>
+              </div>
+              <div>
+                <dt>Window contains actual</dt>
+                <dd className="num">{pct(p.coverage)}</dd>
+              </div>
+              <div>
+                <dt>Arrivals graded</dt>
+                <dd className="num">{int(p.n)}</dd>
+              </div>
+            </dl>
+          )}
+          {live!.days.length > 0 && (
+            <div className="table-wrap">
+              <table className="board sb-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Arrivals</th>
+                    <th scope="col">Model error</th>
+                    <th scope="col">Carry-forward</th>
+                    <th scope="col">Change</th>
+                    <th scope="col">Inside window</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {live!.days.map((d) => (
+                    <tr key={d.service_date}>
+                      <th scope="row">{d.service_date}</th>
+                      <td>{d.status}</td>
+                      <td className="num">{int(d.n)}</td>
+                      <td className="num">{num(d.mae_model)}</td>
+                      <td className="num">{num(d.mae_cf)}</td>
+                      <td className="num">{signedPct(d.vs_cf_pct)}</td>
+                      <td className="num">{pct(d.coverage)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {live!.live_rule && <p className="muted small">{live!.live_rule}</p>}
+        </>
+      )}
+    </section>
+  );
+}
 
 const num = (v: Cell, d = 1) => (typeof v === "number" ? v.toFixed(d) : v ?? "—");
 const pct = (v: Cell) => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : v ?? "—");
@@ -39,10 +141,13 @@ function Section({ title, caption, children }: { title: string; caption: string;
 
 export function ScoreboardView() {
   const api = useApi();
+  const { live } = useMode();
   const sb = useLoad(() => api.scoreboard(), [api]);
   if (sb.error) return <ErrorNote error={`Could not load the scoreboard: ${sb.error}`} />;
   if (!sb.data) return <p className="muted">Loading scoreboard…</p>;
   const data = sb.data;
+  const MODEL_TEXT = modelText(data.meta);
+  const range = testRange(data.meta);
   const overall = findTable(data, "Overall");
   const horizon = findTable(data, "By horizon (test)");
   const paired = findTable(data, "LightGBM vs carry-forward");
@@ -60,10 +165,13 @@ export function ScoreboardView() {
       <header className="sb-head">
         <h1>How good are the ETAs?</h1>
         <p>
-          Scored on held-out test days the model never saw. Errors are minutes between the predicted and the reported arrival delay. Lower
+          Scored on held-out test days {range ? `(${range}) ` : ""}the model never saw. Errors are minutes between the predicted and the reported arrival delay. Lower
           is better. Data: {ATTRIBUTION}.
+          {live && " These scores are from past days; today's live ETAs are scored the next morning against NTES times."}
         </p>
       </header>
+
+      <LiveScoreCard live={data.live} />
 
       {overall && (
         <Section
