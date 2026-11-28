@@ -347,3 +347,24 @@ After approval + key: build adapter (tle/ingest/railradar.py) with fixture tests
   Restored .speeds CSS (pass 1 had removed it; minute pickers rely on it).
 - Checks after pass 2: tsc clean; vitest 101 passed; browser-checked every tab at 1280 and 375.
 - Not done: nothing committed.
+
+## Live + replay on one server (2026-11-28, branch claude/agitated-einstein-2ba2c3, base 95756f1)
+- Goal: one `tle.api` process serves the LIVE app at `/` and the dataset REPLAY app at `/replay/`.
+- Done: `TLE_ENGINE=live+lake` (`--engine live+lake`). `create_app(engine, replay_engine=...)` mounts a second
+  `create_app(<replay engine>)` at `/replay` (own SessionManager: seek/pause/speed allowed there, 409 on live).
+  Mounted-app lifespans do not run, so the parent lifespan loads the replay engine
+  (`LiveEngine.replay_engine()` = shallow copy of the live base LakeEngine sharing model/issuer/graph/ledger)
+  and flushes each ledger once. `/replay` 307 -> `/replay/`. `/mode` replay_url = TLE_REPLAY_URL or "/replay/".
+  Web: `apiBase(location.pathname)` in `client.ts` (/replay/ -> /replay/api/v1); Vite `base: "./"` + dev proxy
+  for /replay/api. launch.json `tle-api-both`; deploy README/env.example/hf-space README/start.sh updated.
+- Memory (Windows working set, real lake, fresh process each): live alone ~0.21 GB; lake alone ~2.3-2.4 GB;
+  live+lake shared ~2.65-2.83 GB; live + separate LakeEngine ~2.34-2.41 GB. Replay LakeState (66k runs,
+  2026-11-17..24) dominates; model/issuer are tens of MB, so sharing saves load time (~1 s) and keeps one
+  model/ledger, not RSS (the separate case measures lower; likely allocator reuse after the issuer load).
+- Checks: `uv run --no-sync pytest -q` 377 passed 1 skipped; `npm --prefix web test` 103 passed (16 files, incl. new client.test.ts); `npx tsc -b`
+  clean; `vite build` ok (index uses ./assets). Browser: live app at /, "Past days" -> /replay/, replay
+  API/SSE/PATCH all under /replay/api/v1, hash routes + lazy Map chunk OK, no console errors.
+- Env note: in a fresh Windows worktree `core.autocrlf=true` + `*.txt text` checks out models/*/model_q*.txt
+  with CRLF and LightGBM hard-aborts (pytest exits 127 at test_load_engine_live_never_crashes). Fix
+  locally by copying LF files from the main checkout; proper fix = `.gitattributes` `models/**/*.txt -text`.
+- Not done: replay app has no link back to Live.

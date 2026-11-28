@@ -101,7 +101,8 @@ def mode(request: Request):
         now=now,
         key_configured=bool(os.environ.get(ENV_KEY)),
         budget=_budget_status(collector, now) if live else None,
-        replay_url=os.environ.get("TLE_REPLAY_URL") or None,
+        # TLE_REPLAY_URL wins; with TLE_ENGINE=live+lake the parent app sets "/replay/".
+        replay_url=os.environ.get("TLE_REPLAY_URL") or getattr(request.app.state, "replay_url", None),
         calibration_note=CALIBRATION_NOTE if live else None,
     )
 

@@ -287,3 +287,59 @@ def test_load_engine_live_never_crashes(monkeypatch, tmp_path):
     monkeypatch.setenv("TLE_LAKE", str(tmp_path / "nope"))
     e = load_engine()
     assert e is not None and hasattr(e, "corridor_runs")
+
+
+# ------------------------------------------------------------------------------- live + replay
+@pytest.fixture
+def both_client(eng, monkeypatch):
+    """One app: live at "/", replay (sharing the live engine's model) mounted at /replay."""
+    monkeypatch.delenv("TLE_REPLAY_URL", raising=False)
+    rep = eng.replay_engine(source=SOURCE, days=(YDAY, TODAY))
+    app = create_app(eng, replay_engine=rep, tick_s=0.02, heartbeat_s=0.05, live_refresh=False)
+    app.state.sessions.now_fn = eng.now
+    with TestClient(app) as c:
+        yield c
+
+
+def test_both_mode_and_shared_model(both_client, eng):
+    live = both_client.get("/api/v1/mode").json()
+    rep = both_client.get("/replay/api/v1/mode").json()
+    assert live["mode"] == "live" and live["replay_url"] == "/replay/"
+    assert rep["mode"] == "replay" and rep["calibration_note"] is None
+    sub = both_client.app.state.replay_app.state.engine
+    assert sub.issuer is eng._base.issuer and sub.ledger is eng._base.ledger      # loaded once
+    assert sub.state is not eng.state and sub.at_max > eng.now()
+    assert both_client.get("/replay", follow_redirects=False).headers["location"] == "/replay/"
+    assert both_client.get("/replay/readyz").json()["mode"] == "replay"
+
+
+def test_both_replay_seeks_live_409(both_client):
+    s = both_client.post("/replay/api/v1/replay/sessions",
+                         json={"start": t(TODAY, 10, 0).isoformat(), "speed": 60}).json()
+    r = both_client.patch(f"/replay/api/v1/replay/sessions/{s['session_id']}",
+                          json={"at": t(TODAY, 10, 50).isoformat(), "paused": True})
+    assert r.status_code == 200 and r.json()["paused"] is True
+    assert datetime.fromisoformat(r.json()["at"]) == t(TODAY, 10, 50)
+    runs = both_client.get("/replay/api/v1/corridor/runs",
+                           params={"session": s["session_id"], "stations": ",".join(STATIONS)})
+    assert runs.status_code == 200 and f"100:{TODAY.isoformat()}" in runs.text
+    stream = both_client.get("/replay/api/v1/stream", params={"session": s["session_id"], "max_ticks": 2})
+    assert stream.status_code == 200 and stream.headers["content-type"].startswith("text/event-stream")
+    # sessions are per app: the live app does not know the replay session, and its own 409s
+    assert both_client.patch(f"/api/v1/replay/sessions/{s['session_id']}", json={"speed": 1}).status_code == 404
+    lid = both_client.post("/api/v1/replay/sessions", json={"speed": 60}).json()["session_id"]
+    assert both_client.patch(f"/api/v1/replay/sessions/{lid}", json={"at": t(TODAY, 9, 0).isoformat()}).status_code == 409
+
+
+def test_both_from_env_never_crashes(monkeypatch, tmp_path):
+    monkeypatch.setenv("TLE_ENGINE", "live+lake")
+    monkeypatch.setenv("TLE_LAKE", str(tmp_path / "nope"))
+    monkeypatch.delenv("TLE_REPLAY_URL", raising=False)
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "index.html").write_text("<html>spa</html>", encoding="utf-8")
+    with TestClient(create_app(static_dir=tmp_path / "dist", reports_dir="nowhere")) as c:
+        assert c.get("/readyz").status_code == 200 and c.get("/replay/readyz").status_code == 200
+        assert c.get("/api/v1/mode").json()["replay_url"] == "/replay/"
+        assert c.get("/replay/api/v1/mode").json()["mode"] == "replay"
+        assert "spa" in c.get("/").text and "spa" in c.get("/replay/").text
+        assert c.get("/replay/api/v1/nope").status_code == 404

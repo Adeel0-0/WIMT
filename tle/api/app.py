@@ -12,6 +12,14 @@ seek/pause/speed changes answer 409. TLE_LIVE_COLLECT=1 also starts the RailRada
 in-process (tle.live.collector, needs RAILRADAR_API_KEY); without it /live/fetch answers
 "no_key"/"error". `/readyz` is 503 until an engine is set.
 Static `web/dist` (or TLE_WEB_DIST / `static_dir`) is served at "/" with SPA fallback.
+
+TLE_ENGINE=live+lake serves BOTH apps from one process: the live app at "/" (LiveEngine) and a
+second app from `create_app(<replay LakeEngine>)` mounted at "/replay" (API at
+/replay/api/v1/..., SPA at /replay/), each with its own SessionManager. Starlette does not run
+the lifespans of mounted apps, so the parent's lifespan loads the replay engine (sharing the live
+engine's model/issuer/graph/ledger, see LiveEngine.replay_engine) and flushes its ledger. In this
+mode /api/v1/mode answers replay_url="/replay/" unless TLE_REPLAY_URL is set.
+`create_app(live_engine, replay_engine=...)` does the same with explicit engines (tests).
 """
 from __future__ import annotations
 
@@ -22,7 +30,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from tle.api.replay import LiveClockError, SessionManager
@@ -32,11 +40,17 @@ from tle.serve.contract import ServeEngine
 log = logging.getLogger("tle.api")
 ROOT = Path(__file__).resolve().parents[2]
 CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+BOTH = "live+lake"          # TLE_ENGINE value: live at "/", replay mounted at REPLAY_MOUNT
+REPLAY_MOUNT = "/replay"
+
+
+def _env_kind() -> str:
+    return (os.environ.get("TLE_ENGINE") or "fake").lower()
 
 
 def load_engine(kind: str | None = None) -> ServeEngine:
-    kind = (kind or os.environ.get("TLE_ENGINE") or "fake").lower()
-    if kind == "live":
+    kind = (kind or _env_kind()).lower()
+    if kind in ("live", BOTH):      # BOTH: this is the main ("/") engine; see load_replay_engine
         try:
             from tle.serve.live import LiveEngine  # noqa: PLC0415 — lazy on purpose
             return LiveEngine(Path(os.environ.get("TLE_LAKE", "data/lake")))
@@ -54,6 +68,22 @@ def load_engine(kind: str | None = None) -> ServeEngine:
     elif kind != "fake":
         log.warning("unknown TLE_ENGINE=%r; using FakeEngine", kind)
     from tle.serve.fake import FakeEngine
+    return FakeEngine()
+
+
+def load_replay_engine(main: ServeEngine | None = None) -> ServeEngine:
+    """The engine for the /replay app in TLE_ENGINE=live+lake. Reuses the live engine's loaded
+    model when it has one (no second model load); otherwise loads a LakeEngine; FakeEngine last."""
+    lake = Path(os.environ.get("TLE_LAKE", "data/lake"))
+    try:
+        if callable(getattr(main, "replay_engine", None)):
+            return main.replay_engine()
+        from tle.serve.engine import LakeEngine  # noqa: PLC0415
+        return LakeEngine(lake)
+    except Exception:  # noqa: BLE001 — the live app must still boot
+        log.warning("replay engine for %s could not be loaded; using FakeEngine", REPLAY_MOUNT,
+                    exc_info=True)
+    from tle.serve.fake import FakeEngine  # noqa: PLC0415
     return FakeEngine()
 
 
@@ -124,25 +154,46 @@ def _stop_live(app: FastAPI) -> None:
             log.exception("live refresh stop failed")
 
 
-def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | None = None,
+def create_app(engine: ServeEngine | None = None, *, replay_engine: ServeEngine | None = None,
+               static_dir: Path | str | None = None,
                reports_dir: Path | str | None = None, tick_s: float = 1.0,
-               heartbeat_s: float = 15.0, live_refresh: bool = True) -> FastAPI:
+               heartbeat_s: float = 15.0, live_refresh: bool = True,
+               mount_replay: bool | None = None) -> FastAPI:
+    """`mount_replay` (default: replay_engine given, or engine None and TLE_ENGINE=live+lake)
+    mounts a second, replay-only app at REPLAY_MOUNT."""
+    if mount_replay is None:
+        mount_replay = replay_engine is not None or (engine is None and _env_kind() == BOTH)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if app.state.engine is None:
             app.state.engine = await run_in_threadpool(load_engine)
             log.info("engine ready: %s", _engine_name(app.state.engine))
+        sub = app.state.replay_app
+        if sub is not None and sub.state.engine is None:
+            sub.state.engine = await run_in_threadpool(load_replay_engine, app.state.engine)
+            log.info("replay engine ready at %s: %s", REPLAY_MOUNT, _engine_name(sub.state.engine))
         _start_live(app)
         yield
         _stop_live(app)
-        # Persist the write-once forecast ledger (LakeEngine only) on shutdown.
-        flush = getattr(app.state.engine, "flush_ledger", None)
-        if callable(flush):
-            try:
-                n = await run_in_threadpool(flush)
-                log.info("ledger flushed: %s", n)
-            except Exception:  # never block shutdown on the ledger
-                log.exception("ledger flush failed")
+        # Persist the write-once forecast ledger (LakeEngine only) on shutdown. The mounted
+        # replay engine usually shares the live engine's ledger; flush each ledger once.
+        engines = [app.state.engine]
+        if sub is not None and sub.state.engine is not None:
+            engines.append(sub.state.engine)
+        seen: set[int] = set()
+        for eng in engines:
+            ledger = getattr(getattr(eng, "_base", eng), "ledger", eng)
+            if id(ledger) in seen:
+                continue
+            seen.add(id(ledger))
+            flush = getattr(eng, "flush_ledger", None)
+            if callable(flush):
+                try:
+                    n = await run_in_threadpool(flush)
+                    log.info("ledger flushed: %s", n)
+                except Exception:  # never block shutdown on the ledger
+                    log.exception("ledger flush failed")
 
     app = FastAPI(title="Rail ETA API", version="0.4.0", lifespan=lifespan)
     app.state.engine = engine
@@ -151,6 +202,8 @@ def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | No
     app.state.live_refresh = live_refresh
     app.state.reports_dir = Path(reports_dir or os.environ.get("TLE_REPORTS", ROOT / "reports"))
     app.state.tick_s, app.state.heartbeat_s = tick_s, heartbeat_s
+    app.state.replay_app = None
+    app.state.replay_url = None     # /mode's replay_url when TLE_REPLAY_URL is not set
     app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=False,
                        allow_methods=["*"], allow_headers=["*"])
     app.include_router(v1_router)
@@ -190,10 +243,27 @@ def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | No
 
     install_metrics(app)
 
+    if mount_replay:    # before the SPA catch-all, which would otherwise answer /replay/...
+        _mount_replay(app, replay_engine, static_dir=static_dir, reports_dir=reports_dir,
+                      tick_s=tick_s, heartbeat_s=heartbeat_s)
+
     dist = Path(static_dir or os.environ.get("TLE_WEB_DIST", ROOT / "web" / "dist"))
     if dist.is_dir():
         _mount_spa(app, dist.resolve())
     return app
+
+
+def _mount_replay(app: FastAPI, engine: ServeEngine | None, **kw) -> None:
+    sub = create_app(engine, live_refresh=False, mount_replay=False, **kw)
+    sub.state.sessions.live = False         # replay: seek / pause / speed allowed
+    app.state.replay_app = sub
+    app.state.replay_url = REPLAY_MOUNT + "/"
+
+    @app.get(REPLAY_MOUNT, include_in_schema=False)
+    def _replay_slash():        # relative asset/API paths need the trailing slash
+        return RedirectResponse(REPLAY_MOUNT + "/", status_code=307)
+
+    app.mount(REPLAY_MOUNT, sub)
 
 
 def _engine_name(engine: ServeEngine) -> str:

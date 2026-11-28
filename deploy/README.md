@@ -61,7 +61,7 @@ cd /opt/rail-eta && sudo -u raileta env UV_PROJECT_ENVIRONMENT=/opt/rail-eta/.ve
 (cd web && npm ci && npm run build)                         # or copy a built web/dist
 sudo mkdir -p /etc/rail-eta && sudo cp deploy/env.example /etc/rail-eta/env
 sudo chmod 600 /etc/rail-eta/env && sudo chown root:root /etc/rail-eta/env
-sudoedit /etc/rail-eta/env      # TLE_ENGINE=lake, TLE_LAKE=/opt/rail-eta/data/lake, secrets
+sudoedit /etc/rail-eta/env      # TLE_ENGINE=lake (or live+lake), TLE_LAKE=/opt/rail-eta/data/lake, secrets
 # lake: restore from HF (needs HF_LAKE_REPO/HF_TOKEN in the env file) or rsync it over
 sudo -u raileta sh -c 'set -a; . /etc/rail-eta/env; .venv/bin/python deploy/hf_sync.py pull'
 sudo cp deploy/systemd/tle-*.service deploy/systemd/tle-*.timer /etc/systemd/system/
@@ -77,6 +77,11 @@ Units (`deploy/systemd/`):
   optional HF backup push, then `try-restart tle-api` so the API serves the refreshed lake.
 - `tle-retrain.service` + `.timer` — Sundays 08:00 IST, `--dry-run` unless `TLE_RETRAIN_ARGS=` is set
   empty in the env file.
+Live and replay on one server: `TLE_ENGINE=live+lake` serves the live app at `/` and the dataset
+replay (past days, seek / pause / speed) at `/replay/` from the same process and port; the live
+strip's "Past days" link points there (override with `TLE_REPLAY_URL`). The web build uses relative
+asset paths (`base: "./"`), so the same `web/dist` serves both. Budget ~2.5 GB RSS for the replay
+day state on the full pjay test split.
 Logs: `journalctl -u tle-daily -n 200`. Scrape `/metrics` with Prometheus/Grafana Agent if wanted.
 
 ## (c) Local Docker (no compose)

@@ -89,7 +89,13 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = "/api/v1";
+/** API prefix for the folder the page is served from, so one build works at "/" (→ /api/v1)
+ * and under a mount such as "/replay/" (→ /replay/api/v1). Hash routes don't touch pathname. */
+export function apiBase(pathname: string): string {
+  return pathname.replace(/[^/]*$/, "") + "api/v1";
+}
+
+const BASE = apiBase(typeof location === "undefined" ? "/" : location.pathname);
 const enc = encodeURIComponent;
 /** Canonical ISO for `at` (stream events and session replies format instants differently), so
  * identical instants share one cache key. */
