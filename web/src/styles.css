@@ -4,7 +4,7 @@
    to deep wine) and freshness keeps its marker shapes; status colour always comes with text or shape. */
 
 :root {
-  --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font: "Noto Sans Variable", "Noto Sans", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --bg: #f3f3f0;
   --surface: #fcfcfa;
   --surface-2: #efefeb;
@@ -2713,4 +2713,134 @@ p.run-location {
   background: var(--surface-2);
   color: var(--hyp);
   margin-right: 6px;
+}
+
+/* ---------- Track: search card in the middle, moves aside once a train is open ---------- */
+.track-find {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 20px 20px 8px;
+}
+.track.is-search {
+  display: block;
+}
+.track.is-search .track-find {
+  max-width: 600px;
+  margin: max(4vh, 16px) auto 0;
+  padding: 32px 32px 16px;
+}
+.track.is-search .track-find h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  text-align: center;
+  margin-bottom: 18px;
+}
+.track-find h1 {
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.corridor-fold {
+  margin-top: 8px;
+}
+.corridor-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--ink);
+  border-top: 1px solid var(--rule);
+}
+.corridor-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.fold-chev {
+  margin-left: auto;
+  transition: transform 0.15s ease;
+}
+.corridor-fold[open] .fold-chev {
+  transform: rotate(180deg);
+}
+.track.has-run .corridor-fold .run-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-chev {
+    transition: none;
+  }
+}
+
+/* ---------- hierarchy: colour and weight say what matters ---------- */
+.run-row-no,
+.run-no {
+  color: var(--accent);
+  font-weight: 750;
+}
+.run-row-where {
+  color: var(--ink);
+  font-weight: 650;
+}
+.arrow {
+  color: var(--muted);
+  font-weight: 400;
+}
+.delay-text {
+  font-weight: 650;
+}
+.tone-ok {
+  color: var(--neg);
+}
+.tone-late {
+  color: var(--conn-tight);
+}
+.tone-very-late {
+  color: var(--pos);
+}
+.tone-unknown {
+  color: var(--muted);
+}
+.run-head h2 {
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.summary-station {
+  font-size: 1.1rem;
+  font-weight: 750;
+}
+.summary.is-estimate .summary-time,
+.summary.is-actual .summary-time {
+  color: var(--accent);
+}
+.summary-range {
+  font-weight: 550;
+}
+.summary-why {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+.tool > summary {
+  font-weight: 650;
+}
+/* focus moves to the train name so screen readers announce it; it is not a control, so no ring */
+.run-head h2[tabindex="-1"]:focus {
+  outline: none;
+}
+@media (max-width: 640px) {
+  .track.is-search .track-find {
+    padding: 20px 16px 8px;
+  }
+  .finder-row input {
+    font-size: 1rem;
+  }
 }

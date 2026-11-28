@@ -17,7 +17,7 @@ const STYLES: Record<Tier, TierStyle> = {
   FRESH: {
     tier: "FRESH",
     label: "Fresh",
-    meaning: "Reported in the last 15 min. Model ETA with its 80% window.",
+    meaning: "Reported in the last 15 min.",
     fill: "delay",
     stroke: "delay",
     dash: undefined,
@@ -26,7 +26,7 @@ const STYLES: Record<Tier, TierStyle> = {
   AGING: {
     tier: "AGING",
     label: "Aging",
-    meaning: "Last report 15–45 min old. Model ETA, wider window.",
+    meaning: "Last report 15–45 min ago; wider range.",
     fill: "none",
     stroke: "delay",
     dash: undefined,
@@ -35,7 +35,7 @@ const STYLES: Record<Tier, TierStyle> = {
   STALE: {
     tier: "STALE",
     label: "Stale",
-    meaning: "Last report 45–60 min old. Widest window; check where it was last seen.",
+    meaning: "Last report 45–60 min ago; widest range.",
     fill: "none",
     stroke: "delay",
     dash: "3 2",
@@ -44,7 +44,7 @@ const STYLES: Record<Tier, TierStyle> = {
   DARK: {
     tier: "DARK",
     label: "Dark",
-    meaning: "No report for over an hour. No ETA: schedule and last verified event only.",
+    meaning: "No report for over an hour, so no estimate.",
     fill: "grey",
     stroke: "grey",
     dash: undefined,
@@ -53,7 +53,7 @@ const STYLES: Record<Tier, TierStyle> = {
   EXCEPTION: {
     tier: "EXCEPTION",
     label: "Cancelled or diverted",
-    meaning: "The run was cancelled or diverted. No ETA.",
+    meaning: "Cancelled or diverted. No estimate.",
     fill: "grey",
     stroke: "grey",
     dash: "1 2",
