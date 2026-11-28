@@ -16,6 +16,7 @@ const live: ModeInfo = {
   key_configured: true,
   budget: { used_today: 412, daily_budget: 900, detail_used_today: 57, remaining_month: 20000, exhausted: false, next_board_at: null },
   replay_url: "/replay",
+  live_url: null,
   calibration_note: "Live calibration in progress.",
 };
 
@@ -44,9 +45,9 @@ describe("live header", () => {
     expect(html).toContain("Sat, 28 Nov 2026");
     expect(html).toContain("14:05:12");
     expect(html).toContain("Source: RailRadar");
-    expect(html).toContain("412 of 900 live calls used today.");
+    expect(html).toContain("412 of 900 WIMT calls used today.");
     expect(html).toContain("Live calibration in progress.");
-    expect(html).toContain('href="/replay"');
+    expect(html).toContain('href="/replay?replay=1"');
     expect(html).toContain("Replay a past day");
   });
   it("hides speed, pause, day picker and the time slider", () => {
@@ -73,6 +74,9 @@ describe("live header", () => {
   it("says when the daily limit is reached", () => {
     const html = bar({ ...live, budget: { ...live.budget!, used_today: 900, exhausted: true } });
     expect(html).toContain("Live data paused: daily limit reached");
+    expect(html).toContain("resets at midnight IST");
+    expect(html).toContain("20000 calls left this billing period");
+    expect(html).toContain("App connected");
   });
   it("omits the replay link when /mode gives no replay_url", () => {
     expect(bar({ ...live, replay_url: null })).not.toContain("Replay a past day");

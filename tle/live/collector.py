@@ -3,7 +3,7 @@
     tick(now)
       board sweep   every budget.board_interval_min (grid aligned to IST midnight), active hours
                     only: station_live(hub) for each config.hubs -> parse_station -> write_batch
-      exceptions    at most every EXCEPTIONS_EVERY_MIN, active hours only
+      exceptions    at most every config.exceptions_every_min, active hours only
     fetch_train()   on demand (API / rider opens a train), TTL-cached, detail sub-cap
 
 Every call goes through `budget.allow` first and `budget.record` after (failures included).
@@ -26,7 +26,6 @@ from tle.lake.writer import write_batch
 from tle.live.budget import board_slot, in_active_hours
 from tle.live.contract import ENV_KEY, SOURCE, Budget, LiveConfig, RailRadarClient, RRResponse
 
-EXCEPTIONS_EVERY_MIN = 60.0
 POLL_S = 20.0           # run_forever wake-up interval
 
 _logger = logging.getLogger("tle.live.collector")
@@ -192,10 +191,11 @@ class Collector:
 
     # ---- exceptions -------------------------------------------------------------------------
     def exceptions_due(self, now: datetime) -> bool:
-        if not in_active_hours(now, self.config):
+        interval = self.config.exceptions_every_min
+        if interval <= 0 or not in_active_hours(now, self.config):
             return False
         last = self.last_exceptions_at
-        return last is None or now - last >= timedelta(minutes=EXCEPTIONS_EVERY_MIN)
+        return last is None or now - last >= timedelta(minutes=interval)
 
     def sweep_exceptions(self, now: datetime | None = None) -> dict:
         now = now or self.clock.now()
@@ -203,7 +203,11 @@ class Collector:
         if self.client is None:
             out["skipped"] = "no_key"
             return out
-        if self.last_exceptions_at and now - self.last_exceptions_at < timedelta(minutes=EXCEPTIONS_EVERY_MIN):
+        interval = self.config.exceptions_every_min
+        if interval <= 0:
+            out["skipped"] = "disabled"
+            return out
+        if self.last_exceptions_at and now - self.last_exceptions_at < timedelta(minutes=interval):
             out["skipped"] = "not_due"
             return out
         if not self.budget.allow("exceptions", now):
@@ -334,4 +338,4 @@ def _batch_run_id(batch: EventBatch) -> str | None:
     return None
 
 
-__all__ = ["Collector", "EXCEPTIONS_EVERY_MIN"]
+__all__ = ["Collector"]

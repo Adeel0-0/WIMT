@@ -281,6 +281,24 @@ def test_planned_day_fits_developer_plan():
     assert p["max_calls_31d"] <= 30000 - LiveConfig().reserve
 
 
+def test_small_sandbox_can_reserve_two_searches(tmp_path, monkeypatch):
+    monkeypatch.setenv("TLE_LIVE_HUBS", "BZA")
+    monkeypatch.setenv("TLE_LIVE_DAILY_BUDGET", "3")
+    monkeypatch.setenv("TLE_LIVE_DETAIL_CAP", "2")
+    monkeypatch.setenv("TLE_LIVE_EXCEPTIONS_MIN", "0")
+    monkeypatch.setenv("TLE_LIVE_MONTHLY_RESERVE", "5")
+    config = LiveConfig.from_env()
+    col, budget, client, clock = make(tmp_path, config=config)
+    col.tick()
+    assert client.calls == [("station_live", "BZA")]
+    assert col.sweep_exceptions()["skipped"] == "disabled"
+    assert col.fetch_train("12711")["reason"] == "ok"
+    assert col.fetch_train("12712")["reason"] == "ok"
+    assert col.fetch_train("12713")["reason"] == "budget"
+    assert config.reserve == 5 and planned_day(config)["exceptions_calls"] == 0
+    assert budget.status(clock.t)["used_today"] == 3
+
+
 # ---- collector ------------------------------------------------------------------------------
 def test_fetch_train_reasons(tmp_path):
     clock = FixedClock(ist(2026, 11, 28, 12))

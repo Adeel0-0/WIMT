@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ConnState } from "../lib/stream";
 import type { ModeInfo } from "../types";
 import { formatClock, formatLongDate } from "../lib/time";
-import { BUDGET_EXHAUSTED_TEXT, NO_KEY_TEXT, budgetText, clockAnnouncement, sourceLabel } from "../lib/live";
+import { NO_KEY_TEXT, budgetPauseText, budgetText, clockAnnouncement, replayHref, sourceLabel } from "../lib/live";
 
 interface Props {
   mode: ModeInfo;
@@ -99,7 +99,7 @@ export function LiveBar({ mode, skewMs, conn, mock, nowMs }: Props) {
         </p>
         <p className={`conn conn-${conn}`} role="status">
           <span className="conn-dot" aria-hidden="true" />
-          <span className="conn-text">{CONN_TEXT[conn]}</span>
+          <span className="conn-text">{exhausted && conn === "open" ? "App connected" : CONN_TEXT[conn]}</span>
         </p>
         {exhausted && <span className="live-paused small">Live data paused</span>}
         <div className="live-more">
@@ -122,12 +122,11 @@ export function LiveBar({ mode, skewMs, conn, mock, nowMs }: Props) {
               reports; between reports the position is estimated.
             </p>
             {mode.key_configured ? <p className={exhausted ? "live-warn" : ""}>{budgetText(b)}</p> : <p className="live-warn">{NO_KEY_TEXT}</p>}
-            {exhausted && <p className="muted small">Trains already loaded keep their last report; new lookups resume tomorrow.</p>}
             {mode.calibration_note && <p className="muted small">{mode.calibration_note}</p>}
           </div>
         </div>
         {mode.replay_url && (
-          <a className="live-replay-link" href={mode.replay_url}>
+          <a className="live-replay-link" href={replayHref(mode.replay_url)}>
             Replay a past day
           </a>
         )}
@@ -137,8 +136,8 @@ export function LiveBar({ mode, skewMs, conn, mock, nowMs }: Props) {
           {NO_KEY_TEXT} Find a train still works for trains already in the data.
         </p>
       )}
-      {mode.key_configured && exhausted && (
-        <p className="notice live-notice">{BUDGET_EXHAUSTED_TEXT}. Trains already loaded keep their last report and ETAs still count down from it.</p>
+      {mode.key_configured && b?.exhausted && (
+        <p className="notice live-notice">{budgetPauseText(b)} {budgetText(b)}</p>
       )}
     </section>
   );

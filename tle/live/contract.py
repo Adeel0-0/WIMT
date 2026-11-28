@@ -44,6 +44,7 @@ class LiveConfig:
     detail_ttl_s: float = 180.0                           # cache for on-demand train detail
     detail_daily_cap: int = 400                           # part of daily_budget for rider lookups
     reserve: int = 50                                     # never spend the last N monthly calls
+    exceptions_every_min: float = 60.0                    # 0 disables the separate exceptions poll
 
     @classmethod
     def from_env(cls) -> LiveConfig:
@@ -52,9 +53,11 @@ class LiveConfig:
         return cls(
             hubs=hubs or cls.hubs,
             board_every_min=float(e.get("TLE_LIVE_BOARD_MIN", cls.board_every_min)),
+            exceptions_every_min=float(e.get("TLE_LIVE_EXCEPTIONS_MIN", cls.exceptions_every_min)),
             daily_budget=int(e.get("TLE_LIVE_DAILY_BUDGET", cls.daily_budget)),
             detail_ttl_s=float(e.get("TLE_LIVE_DETAIL_TTL_S", cls.detail_ttl_s)),
             detail_daily_cap=int(e.get("TLE_LIVE_DETAIL_CAP", cls.detail_daily_cap)),
+            reserve=max(0, int(e.get("TLE_LIVE_MONTHLY_RESERVE", cls.reserve))),
         )
 
 
@@ -104,7 +107,7 @@ class Budget(Protocol):
 # ---- serving (C36) ---------------------------------------------------------------------------
 Mode = Literal["live", "replay"]
 # GET  /api/v1/mode -> {"mode": Mode, "source": str, "now": ISO, "key_configured": bool,
-#                       "budget": BudgetStatus|None, "replay_url": str|None,
+#                       "budget": BudgetStatus|None, "replay_url": str|None, "live_url": str|None,
 #                       "calibration_note": str|None}
 # POST /api/v1/live/fetch {"train_no": str} -> {"run_id": str|None, "fetched": bool,
 #                       "reason": "ok"|"cached"|"budget"|"no_key"|"not_found"|"not_running"|"error"}

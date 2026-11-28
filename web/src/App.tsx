@@ -13,7 +13,7 @@ import { HoldView } from "./views/HoldView";
 import { ErrorNote } from "./components/bits";
 import { SessionBar } from "./components/SessionBar";
 import { ModeContext, modeCtx, useMode } from "./mode";
-import { liveFetchMessage, replayMode, sourceLabel } from "./lib/live";
+import { goLiveHref, liveFetchMessage, liveHomeHref, localLiveAvailable, replayMode, sourceLabel } from "./lib/live";
 import { AlertBell, Toasts } from "./components/Alerts";
 import { ChatDrawer } from "./components/ChatDrawer";
 import { alertFromStream, alertsReducer, initialAlerts } from "./lib/alerts";
@@ -192,6 +192,12 @@ export function App() {
         setApi(a);
         // /mode first: a live server needs a wall-clock session; an older server has no /mode (replay).
         const m = await a.mode();
+        if (!live) return;
+        const home = liveHomeHref(m, new URL(location.href), a.mock);
+        if (home && (m.live_url || await localLiveAvailable(home))) {
+          if (live) location.replace(home);
+          return;
+        }
         if (!live) return;
         setMode({ info: m, skewMs: skewOf(m) });
         const i = await a.info();
@@ -461,6 +467,7 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
             onSpeed={replay.setSpeed}
             onSeek={replay.seek}
             days={days}
+            liveHref={isLive ? undefined : goLiveHref(mode.info.live_url, new URL(location.href), trainNo, api.mock)}
           />
         )}
         {findNote && route !== "scoreboard" && (

@@ -222,10 +222,12 @@ def test_mode_live(live_client, monkeypatch):
 def test_mode_replay(monkeypatch):
     monkeypatch.delenv(ENV_KEY, raising=False)
     monkeypatch.setenv("TLE_REPLAY_URL", "http://replay.example")
+    monkeypatch.setenv("TLE_LIVE_URL", "https://live.example")
     with TestClient(create_app(FakeEngine())) as c:
         m = c.get("/api/v1/mode").json()
     assert m["mode"] == "replay" and m["budget"] is None and m["calibration_note"] is None
     assert m["replay_url"] == "http://replay.example" and m["key_configured"] is False
+    assert m["live_url"] == "https://live.example"
 
 
 def test_live_fetch_without_collector(live_client, monkeypatch):

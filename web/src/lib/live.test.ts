@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUDGET_EXHAUSTED_TEXT, budgetText, clockAnnouncement, liveFetchMessage, nextAnnouncement, normaliseMode, resolveMode, sourceLabel } from "./live";
+import { BUDGET_EXHAUSTED_TEXT, budgetPauseText, budgetText, clockAnnouncement, goLiveHref, liveFetchMessage, liveHomeHref, nextAnnouncement, normaliseMode, replayHref, replayMode, resolveMode, sourceLabel } from "./live";
 import type { LiveFetchReason } from "../types";
 
 describe("liveFetchMessage", () => {
@@ -55,6 +55,60 @@ describe("mode fallback", () => {
   it("key_configured defaults to false", () => {
     expect(normaliseMode({ mode: "live" }).key_configured).toBe(false);
   });
+
+  it("keeps the configured Live URL in replay mode", () => {
+    expect(normaliseMode({ mode: "replay", live_url: "/live/" }).live_url).toBe("/live/");
+    expect(normaliseMode({ mode: "replay" }).live_url).toBeNull();
+  });
+});
+
+describe("Go live link", () => {
+  const replay = new URL("http://localhost:8000/?day=2026-11-21&t=04%3A21&paused=1&speed=300&train=12712#/line");
+
+  it("takes only the selected train to the local Live server", () => {
+    expect(goLiveHref(null, replay, "12712", false)).toBe("http://localhost:8011/?train=12712");
+    expect(goLiveHref(null, replay, undefined, false)).toBe("http://localhost:8011/");
+  });
+
+  it("prefers the configured URL and keeps its unrelated parameters", () => {
+    const hosted = new URL("https://wimt.example/replay/");
+    expect(goLiveHref("/live/?board=BZA&t=18%3A30", hosted, "12712", false)).toBe(
+      "https://wimt.example/live/?board=BZA&train=12712",
+    );
+  });
+
+  it("keeps sample mode within the sample app", () => {
+    expect(goLiveHref("https://live.example", replay, "12712", true)).toBe("http://localhost:8000/?mock=live&train=12712");
+  });
+
+  it("omits the link if no supported destination is available", () => {
+    const hosted = new URL("https://wimt.example/replay/");
+    expect(goLiveHref(null, hosted, "12712", false)).toBeUndefined();
+    expect(goLiveHref("javascript:void(0)", hosted, "12712", false)).toBeUndefined();
+    expect(goLiveHref(null, new URL("http://127.0.0.1:8011/"), undefined, false)).toBeUndefined();
+  });
+});
+
+describe("Live home", () => {
+  const home = "http://localhost:8000/";
+
+  it("opens Live for the ordinary home and train-only links", () => {
+    expect(liveHomeHref(replayMode(), new URL(home), false)).toBe("http://localhost:8011/");
+    expect(liveHomeHref(replayMode(), new URL(home + "?train=12712"), false)).toBe("http://localhost:8011/?train=12712");
+  });
+
+  it("leaves explicit replay, saved clocks, other pages and samples in place", () => {
+    for (const suffix of ["?replay=1", "?day=2026-11-21&t=04%3A21&paused=1&train=12712", "#/scoreboard"]) {
+      expect(liveHomeHref(replayMode(), new URL(home + suffix), false)).toBeUndefined();
+    }
+    expect(liveHomeHref(replayMode(), new URL(home), true)).toBeUndefined();
+    expect(liveHomeHref(normaliseMode({ mode: "live" }), new URL(home), false)).toBeUndefined();
+  });
+
+  it("marks the replay destination without dropping its query or route", () => {
+    expect(replayHref(home)).toBe(home + "?replay=1");
+    expect(replayHref("?mock=1#/line")).toBe("?mock=1&replay=1#/line");
+  });
 });
 
 describe("live clock announcement", () => {
@@ -78,8 +132,10 @@ describe("live clock announcement", () => {
 describe("budget + source text", () => {
   it("shows calls used and the paused state", () => {
     const b = { used_today: 412, daily_budget: 900, detail_used_today: 57, remaining_month: null, exhausted: false, next_board_at: null };
-    expect(budgetText(b)).toBe("412 of 900 live calls used today.");
-    expect(budgetText({ ...b, used_today: 900, exhausted: true })).toContain(BUDGET_EXHAUSTED_TEXT);
+    expect(budgetText(b)).toBe("412 of 900 WIMT calls used today.");
+    expect(budgetText({ ...b, remaining_month: 95 })).toContain("95 calls left this billing period");
+    expect(budgetPauseText({ ...b, used_today: 900, exhausted: true })).toContain(BUDGET_EXHAUSTED_TEXT);
+    expect(budgetPauseText({ ...b, exhausted: true, remaining_month: 0 })).toContain("billing-period allowance");
   });
   it("names RailRadar", () => {
     expect(sourceLabel("railradar_live")).toBe("RailRadar");

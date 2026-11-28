@@ -19,6 +19,7 @@ count. It never contains the API key (the budget never sees it).
 from __future__ import annotations
 
 import json
+import math
 import os
 import threading
 from dataclasses import dataclass, field
@@ -240,7 +241,7 @@ class DailyBudget:
             }
 
 
-def planned_day(config: LiveConfig, *, exceptions_every_min: float = 60.0) -> dict:
+def planned_day(config: LiveConfig, *, exceptions_every_min: float | None = None) -> dict:
     """Worst-case calls per IST day with this config and no backoff (for --dry-run / docs)."""
     lo, hi = _hhmm(config.active_from_ist), _hhmm(config.active_to_ist)
     span = (hi - lo + 1) if lo <= hi else (1440 - lo + hi + 1)
@@ -251,7 +252,8 @@ def planned_day(config: LiveConfig, *, exceptions_every_min: float = 60.0) -> di
 
     board_slots = slots(config.board_every_min)
     board = board_slots * len(config.hubs)
-    exc = slots(exceptions_every_min)
+    exc_min = config.exceptions_every_min if exceptions_every_min is None else exceptions_every_min
+    exc = math.ceil(span / exc_min) if exc_min > 0 else 0
     non_detail_cap = max(config.daily_budget - config.detail_daily_cap, 0)
     max_day = min(config.daily_budget, min(board + exc, non_detail_cap) + config.detail_daily_cap)
     return {"active_minutes": span, "board_slots": board_slots, "board_calls": board,

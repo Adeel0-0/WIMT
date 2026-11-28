@@ -16,6 +16,7 @@ interface Props {
   onSeek: (at: string) => void;
   /** Replay days the user can pick (replay_info.first_day..last_day). */
   days?: string[];
+  liveHref?: string;
 }
 
 const dayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
@@ -32,7 +33,7 @@ const CONN_TEXT: Record<ConnState, string> = {
  * Compact replay status (mode, date, IST clock, play/pause, stream) that stays on every
  * replay-driven page; day, speed and the time scrubber open from "Replay controls".
  */
-export function ReplayBar({ at, paused, speed, conn, mock, onPaused, onSpeed, onSeek, days = [] }: Props) {
+export function ReplayBar({ at, paused, speed, conn, mock, onPaused, onSpeed, onSeek, days = [], liveHref }: Props) {
   const { day, t } = istParts(at);
   const dayStart = Date.parse(istDayStart(at));
   const minute = Math.floor((Date.parse(at) - dayStart) / 60000);
@@ -141,6 +142,11 @@ export function ReplayBar({ at, paused, speed, conn, mock, onPaused, onSpeed, on
             ))}
           </div>
         </div>
+        {liveHref && (
+          <a className="btn btn-primary replay-live" href={liveHref}>
+            Go live
+          </a>
+        )}
         <p className="attribution">
           {mock ? "Sample data built into the app. " : `Data: ${ATTRIBUTION}. `}Actual times appear only once they were reported at the
           replay time.

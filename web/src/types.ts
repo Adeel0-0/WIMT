@@ -408,6 +408,7 @@ export interface ModeInfo {
   key_configured: boolean;
   budget: BudgetStatus | null;
   replay_url: string | null;
+  live_url: string | null;
   calibration_note: string | null;
 }
 

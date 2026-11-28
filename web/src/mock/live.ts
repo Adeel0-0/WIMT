@@ -55,6 +55,7 @@ export function mockMode(): ModeInfo {
     key_configured: key,
     budget: key ? budget() : null,
     replay_url: "?mock=1",
+    live_url: null,
     calibration_note: CALIBRATION_NOTE_MOCK,
   };
 }

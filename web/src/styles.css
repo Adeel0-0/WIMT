@@ -428,6 +428,9 @@ main:focus {
   gap: 12px 24px;
   padding: 12px 0 4px;
 }
+.replay-live {
+  text-decoration: none;
+}
 .day-pick {
   display: grid;
   gap: 2px;

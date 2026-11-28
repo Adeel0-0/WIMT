@@ -9,7 +9,8 @@
 
 Key: env RAILRADAR_API_KEY, or a `.env` file in the project root (KEY=VALUE lines; the
 environment wins). Without a key the collector exits 2 (--dry-run still works).
-Config overrides: TLE_LIVE_HUBS, TLE_LIVE_BOARD_MIN, TLE_LIVE_DAILY_BUDGET, TLE_LIVE_DETAIL_CAP.
+Config overrides: TLE_LIVE_HUBS, TLE_LIVE_BOARD_MIN, TLE_LIVE_EXCEPTIONS_MIN,
+TLE_LIVE_DAILY_BUDGET, TLE_LIVE_DETAIL_CAP, TLE_LIVE_MONTHLY_RESERVE.
 Budget state (no secrets): data/live/budget_state.json (--state to change).
 Exit code: 0 OK, 2 no key / fatal.
 """

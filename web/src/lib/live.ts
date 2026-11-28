@@ -1,6 +1,7 @@
 // Live mode helpers (card C37). Pure functions so they can be unit-tested without a DOM.
 import type { BudgetStatus, LiveFetchReason, LiveFetchResult, ModeInfo } from "../types";
 import { formatIST } from "./time";
+import { parseUrlState, serialiseUrlState } from "./urlState";
 
 /** What we assume when the server has no /mode route (older server) or does not answer. */
 export function replayMode(now: string = new Date().toISOString()): ModeInfo {
@@ -11,6 +12,7 @@ export function replayMode(now: string = new Date().toISOString()): ModeInfo {
     key_configured: false,
     budget: null,
     replay_url: null,
+    live_url: null,
     calibration_note: null,
   };
 }
@@ -19,23 +21,69 @@ export function replayMode(now: string = new Date().toISOString()): ModeInfo {
 export function normaliseMode(raw: unknown): ModeInfo {
   const o = (raw ?? {}) as Partial<ModeInfo>;
   const base = replayMode();
-  if (o.mode !== "live") return { ...base, ...pickStrings(o), mode: "replay" };
+  const common = {
+    ...base,
+    now: typeof o.now === "string" && !Number.isNaN(Date.parse(o.now)) ? o.now : base.now,
+    replay_url: typeof o.replay_url === "string" && o.replay_url ? o.replay_url : null,
+    live_url: typeof o.live_url === "string" && o.live_url ? o.live_url : null,
+  };
+  if (o.mode !== "live") return common;
   return {
+    ...common,
     mode: "live",
     source: typeof o.source === "string" && o.source ? o.source : "railradar_live",
-    now: typeof o.now === "string" && !Number.isNaN(Date.parse(o.now)) ? o.now : base.now,
     key_configured: o.key_configured === true,
     budget: o.budget && typeof o.budget === "object" ? (o.budget as BudgetStatus) : null,
-    replay_url: typeof o.replay_url === "string" && o.replay_url ? o.replay_url : null,
     calibration_note: typeof o.calibration_note === "string" && o.calibration_note ? o.calibration_note : null,
   };
 }
 
-function pickStrings(o: Partial<ModeInfo>): Partial<ModeInfo> {
-  const out: Partial<ModeInfo> = {};
-  if (typeof o.replay_url === "string" && o.replay_url) out.replay_url = o.replay_url;
-  if (typeof o.now === "string" && !Number.isNaN(Date.parse(o.now))) out.now = o.now;
-  return out;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Switch to the current train's live run without carrying over the replay clock. */
+export function goLiveHref(configuredUrl: string | null, page: URL, train: string | undefined, mock: boolean): string | undefined {
+  const localUrl = LOOPBACK_HOSTS.has(page.hostname) && page.port !== "8011" ? `http://${page.hostname}:8011/` : null;
+  const destination = mock ? "?mock=live" : configuredUrl ?? localUrl;
+  if (!destination) return undefined;
+
+  try {
+    const url = new URL(destination, page);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+    url.search = serialiseUrlState({ train }, url.search);
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** An ordinary home visit opens Live. An explicit replay or a shared replay clock stays put. */
+export function liveHomeHref(mode: ModeInfo, page: URL, mock: boolean): string | undefined {
+  if (mode.mode === "live" || mock || page.pathname !== "/" || (page.hash && page.hash !== "#/")) return undefined;
+  const state = parseUrlState(page.search);
+  if (page.searchParams.has("replay") || state.day || state.t || state.paused !== undefined || state.speed !== undefined) return undefined;
+  return goLiveHref(mode.live_url, page, state.train, false);
+}
+
+/** An automatically discovered local Live server is optional when running Replay on its own. */
+export async function localLiveAvailable(href: string): Promise<boolean> {
+  try {
+    await fetch(new URL("/readyz", href), { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(1500) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Preserve any configured path or query while making the Replay link an explicit mode choice. */
+export function replayHref(href: string): string {
+  const hashIndex = href.indexOf("#");
+  const hash = hashIndex < 0 ? "" : href.slice(hashIndex);
+  const pathAndQuery = hashIndex < 0 ? href : href.slice(0, hashIndex);
+  const queryIndex = pathAndQuery.indexOf("?");
+  const path = queryIndex < 0 ? pathAndQuery : pathAndQuery.slice(0, queryIndex);
+  const query = new URLSearchParams(queryIndex < 0 ? "" : pathAndQuery.slice(queryIndex + 1));
+  query.set("replay", "1");
+  return `${path}?${query}${hash}`;
 }
 
 /** GET /mode with the replay fallback: a missing route (404/405), a network error or bad JSON all mean replay. */
@@ -82,8 +130,15 @@ export function liveFetchMessage(res: Pick<LiveFetchResult, "reason" | "run_id">
 /** Budget line for the "Live data" popover. */
 export function budgetText(b: BudgetStatus | null): string {
   if (!b) return "Call budget not reported by the server.";
-  if (b.exhausted) return `${BUDGET_EXHAUSTED_TEXT} (${b.used_today} of ${b.daily_budget} calls used today).`;
-  return `${b.used_today} of ${b.daily_budget} live calls used today.`;
+  const usage = `${b.used_today} of ${b.daily_budget} WIMT calls used today.`;
+  const remaining = b.remaining_month == null ? "" : ` RailRadar reports ${b.remaining_month} calls left this billing period.`;
+  return usage + remaining;
+}
+
+export function budgetPauseText(b: BudgetStatus): string {
+  return b.used_today >= b.daily_budget
+    ? `${BUDGET_EXHAUSTED_TEXT}. WIMT’s daily cap resets at midnight IST.`
+    : "Live data paused: RailRadar billing-period allowance is low or exhausted.";
 }
 
 /**
