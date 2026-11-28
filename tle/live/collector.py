@@ -125,7 +125,13 @@ class Collector:
             return 0
         if batch.source != SOURCE:
             self.log(f"warning: {what} batch source {batch.source!r} != {SOURCE!r}")
+        from tle.live.align import align_batch  # NTES stop numbering (integrator, C39)
+
         with self._write_lock:
+            batch, st = align_batch(batch, self.lake)
+            if st["dropped_obs"] or st["no_schedule_runs"]:
+                self.log(f"{what}: align dropped {st['dropped_obs']} obs, "
+                         f"{st['no_schedule_runs']} runs without a schedule, borrowed {st['borrowed']}")
             write_batch(batch, self.lake)
         n = sum(batch.counts().values())
         self.rows_written += n

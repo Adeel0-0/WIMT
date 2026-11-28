@@ -274,6 +274,10 @@ def parse_train_live(payload: dict, *, fetched_at: datetime) -> EventBatch:
 
     stops = [s for s in (data.get("route") or []) if isinstance(s, dict) and _int(s.get("sequence")) is not None]
     stops.sort(key=lambda s: _int(s.get("sequence")))
+    # Halts only: NTES (the model's training data) numbers halts, RailRadar numbers every
+    # station on the route. Non-halting stops carry no ARR/DEP evidence the model can use;
+    # tle.live.align renumbers the halts 1..N to match NTES before the lake write.
+    stops = [s for s in stops if s.get("isHalt") is not False]
     sched: list[dict] = []
     obs: list[dict] = []
     station_seq: dict[str, int] = {}

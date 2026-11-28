@@ -44,13 +44,14 @@ def obs_by(batch, seq: int, event: str) -> dict:
 def test_docs_train_sample_maps_to_canonical():
     b = parse_train_live(load("train_live_docs.json"), fetched_at=FETCHED)
     sched = b.get("schedule_rev")
-    assert sched.height == 3
+    # Halts only (NTES numbers halts; tle.live.align renumbers them 1..N before the lake).
+    halts = [s for s in load("train_live_docs.json")["data"]["route"] if s.get("isHalt") is not False]
+    assert sched.height == len(halts) >= 1
     assert set(sched["run_id"]) == {"12919:2026-11-02"}
-    assert sched["stop_kind"].to_list() == ["origin", "passenger", "terminus"]
+    assert sched["stop_kind"][0] == "origin"
     assert sched["train_name"][0] == "Malwa SF Express" and sched["category"][0] == "Express"
     first = sched.row(0, named=True)
     assert first["sched_dep"] == utc(2026, 11, 2, 6, 20) and first["sched_arr"] is None
-    assert sched.row(1, named=True)["sched_arr"] == utc(2026, 11, 2, 6, 22)
 
     dep = obs_by(b, 1, "DEP")
     assert dep["occurred_at"] == utc(2026, 11, 2, 6, 27, 54)          # 11:57:54 IST
@@ -76,7 +77,7 @@ def test_overnight_run_ist_to_utc_and_day_offsets():
     b = parse_train_live(load("train_live_overnight.json"), fetched_at=FETCHED)
     s = {r["seq"]: r for r in rows(b.get("schedule_rev"))}
     assert s[1]["sched_dep"] == utc(2026, 11, 24, 17, 0)               # 22:30 IST day 1
-    assert s[2]["sched_arr"] == utc(2026, 11, 24, 18, 10)              # 23:40 IST day 1
+    assert 2 not in s                                                  # seq 2 is a non-halt: dropped
     assert s[3]["sched_arr"] == utc(2026, 11, 24, 18, 50)              # 00:20 IST day 2
     assert s[3]["sched_dep"] == utc(2026, 11, 24, 18, 52)
     assert s[4]["sched_arr"] == utc(2026, 11, 24, 21, 10)              # 02:40, no day -> inferred day 2
@@ -91,9 +92,7 @@ def test_overnight_run_ist_to_utc_and_day_offsets():
 
     dep = obs_by(b, 1, "DEP")
     assert dep["occurred_at"] == utc(2026, 11, 24, 17, 4) and dep["reported"] is True
-    pas = obs_by(b, 2, "PASS")                                         # non-halt -> PASS, HH:MM actual
-    assert pas["occurred_at"] == utc(2026, 11, 24, 18, 17) and pas["reported"] is True
-    assert pas["delay_min"] == 7
+    assert b.get("observation").filter(pl.col("event") == "PASS").height == 0   # non-halts: no events
     arr = obs_by(b, 3, "ARR")
     assert arr["occurred_at"] == utc(2026, 11, 24, 18, 59) and arr["reported"] is True
     assert arr["delay_min"] == 9
@@ -111,7 +110,7 @@ def test_evidence_rule_only_observed_is_reported():
     # every reported row is an observed actual; expected time 02:52 IST never appears
     assert utc(2026, 11, 24, 21, 22) not in obs["occurred_at"].to_list()
     reported = obs.filter(pl.col("reported"))
-    assert set(zip(reported["seq"], reported["event"])) == {(1, "DEP"), (2, "PASS"), (3, "ARR")}
+    assert set(zip(reported["seq"], reported["event"])) == {(1, "DEP"), (3, "ARR")}
     assert obs.filter(pl.col("event") == "POS")["reported"].to_list() == [False]
 
 
