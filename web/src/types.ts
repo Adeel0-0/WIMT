@@ -409,6 +409,8 @@ export interface ModeInfo {
   budget: BudgetStatus | null;
   replay_url: string | null;
   calibration_note: string | null;
+  /** Only on the replay app mounted at /replay/ next to a live app (TLE_ENGINE=live+lake): "/". */
+  live_url?: string | null;
 }
 
 export type LiveFetchReason = "ok" | "cached" | "budget" | "no_key" | "not_found" | "not_running" | "error";

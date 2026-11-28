@@ -28,9 +28,9 @@ Space settings -> Variables and secrets:
 
 | Name | Kind | Value |
 |---|---|---|
-| `TLE_ENGINE` | variable | `fake` (demo day, no data) or `lake` |
-| `HF_LAKE_REPO` | variable | `<hf-user>/rail-eta-lake` (only for `lake`) |
-| `HF_TOKEN` | secret | read token for the private lake dataset (only for `lake`) |
+| `TLE_ENGINE` | variable | `fake` (demo day, no data), `lake`, or `live+lake` (live at `/`, replay at `/replay/`) |
+| `HF_LAKE_REPO` | variable | `<hf-user>/rail-eta-lake` (only for `lake` / `live+lake`) |
+| `HF_TOKEN` | secret | read token for the private lake dataset (only for `lake` / `live+lake`) |
 | `TLE_PUBLIC_BASE_URL` | variable | `https://<hf-user>-rail-eta.hf.space` |
 
 With `TLE_ENGINE=lake`, `deploy/start.sh` pulls the lake into `/data/lake` at boot, then starts the

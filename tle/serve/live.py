@@ -98,14 +98,7 @@ class LiveEngine:
         gen.days = days
         gen.at_min = _ist_midnight_utc(days[0]) - timedelta(hours=6)
         gen.at_max = _ist_midnight_utc(days[1]) + timedelta(days=3)
-        # Fresh caches: every dict/LRU attribute whose name starts with "_" (not shared objects).
-        for k, v in list(vars(gen).items()):
-            if not k.startswith("_"):
-                continue
-            if isinstance(v, OrderedDict) and hasattr(v, "n"):
-                setattr(gen, k, type(v)(v.n))
-            elif type(v) is dict:
-                setattr(gen, k, {})
+        _fresh_caches(gen)      # every private dict/LRU attribute (not shared objects)
         return gen
 
     def refresh(self, force: bool = False) -> bool:
@@ -207,5 +200,43 @@ class LiveEngine:
     def flush_ledger(self):
         return self._base.flush_ledger()
 
+    def replay_engine(self, source: str = "pjay_live", days: tuple[date, date] | None = None,
+                      margin_days: int = 1):
+        """A REPLAY LakeEngine over `source` (default: the dataset's test split days from the model
+        card) that shares this engine's model, issuer, network graph and ledger instead of loading
+        them a second time. Used by TLE_ENGINE=live+lake (one process, live at / and replay at
+        /replay). The replay state uses the normal replay rule (no available_at)."""
+        return replay_from(self._base, source=source, days=days, margin_days=margin_days,
+                           log=self._log)
 
-__all__ = ["LiveEngine", "ist_days", "FUTURE_SLACK", "DEFAULT_REFRESH_S"]
+
+def replay_from(base, *, source: str = "pjay_live", days: tuple[date, date] | None = None,
+                margin_days: int = 1, log=None):
+    """Shallow copy of a loaded LakeEngine with its own LakeState / window / caches. Mirrors
+    LakeEngine.__init__ for everything that depends on `source` and `days`."""
+    if days is None:
+        lo, hi = base.issuer.card["split_dates"]["test"]
+        days = (date.fromisoformat(lo), date.fromisoformat(hi))
+    load_days = (days[0] - timedelta(days=margin_days), days[1])
+    eng = copy.copy(base)
+    eng.source = source
+    eng.days = (days[0], days[1])
+    eng.state = LakeState(base.lake, source, load_days, log=log)
+    eng.at_min = datetime(load_days[0].year, load_days[0].month, load_days[0].day, tzinfo=UTC) - timedelta(hours=6)
+    eng.at_max = datetime(days[1].year, days[1].month, days[1].day, tzinfo=UTC) + timedelta(days=3)
+    _fresh_caches(eng)
+    return eng
+
+
+def _fresh_caches(eng) -> None:
+    """Replace every private dict/LRU attribute of a shallow copy (shared objects stay shared)."""
+    for k, v in list(vars(eng).items()):
+        if not k.startswith("_"):
+            continue
+        if isinstance(v, OrderedDict) and hasattr(v, "n"):
+            setattr(eng, k, type(v)(v.n))
+        elif type(v) is dict:
+            setattr(eng, k, {})
+
+
+__all__ = ["LiveEngine", "ist_days", "replay_from", "FUTURE_SLACK", "DEFAULT_REFRESH_S"]

@@ -105,7 +105,8 @@ class Budget(Protocol):
 Mode = Literal["live", "replay"]
 # GET  /api/v1/mode -> {"mode": Mode, "source": str, "now": ISO, "key_configured": bool,
 #                       "budget": BudgetStatus|None, "replay_url": str|None,
-#                       "calibration_note": str|None}
+#                       "calibration_note": str|None, "live_url": str|None}
+#                      live_url: only on the /replay app of TLE_ENGINE=live+lake ("/"), else None.
 # POST /api/v1/live/fetch {"train_no": str} -> {"run_id": str|None, "fetched": bool,
 #                       "reason": "ok"|"cached"|"budget"|"no_key"|"not_found"|"not_running"|"error"}
 # In live mode: ReplayInfo.first_day = yesterday (IST), last_day = today (IST); replay sessions
