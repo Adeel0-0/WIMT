@@ -346,4 +346,8 @@ After approval + key: build adapter (tle/ingest/railradar.py) with fixture tests
   "Binding constraint" column; Model performance — three headline figures, one table, rest under "More detail".
   Restored .speeds CSS (pass 1 had removed it; minute pickers rely on it).
 - Checks after pass 2: tsc clean; vitest 101 passed; browser-checked every tab at 1280 and 375.
-- Not done: nothing committed.
+- Committed 3b18a40, PR Adeel0-0/WIMT#6 (Auto-fix on).
+- Pass 3: Noto Sans (UX4G, @fontsource-variable/noto-sans 5.3.0, bundled); Track search card centred with the
+  corridor list folded inside (fold state kept in TrackView so it survives the move aside); colour/weight
+  hierarchy (accent train no + ETA, delay tones via lib/time.ts delayTone: <=5 ok, <=30 late, >30 very late);
+  no-ETA trains show one reason line, not a banner + repeat. tsc clean, vitest 101 passed, vite build ok.

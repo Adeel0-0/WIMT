@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { RunSummary, RunView, StopForecast, StopView } from "../types";
 import { useApi, useLoad } from "../hooks";
-import { diffMin, formatAgo, formatDelay, formatIST, signedMin, toMs } from "../lib/time";
+import { delayTone, diffMin, formatAgo, formatDelay, formatIST, signedMin, toMs } from "../lib/time";
 import { tierStyle } from "../lib/tier";
 import { useStationNames, type NameOf } from "../stationNames";
 import { Chip, ErrorNote, TierBadge } from "./bits";
@@ -165,12 +165,6 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
 
       {v && (
         <>
-          {(v.tier === "DARK" || v.tier === "EXCEPTION") && (
-            <p className="notice" role="note">
-              {tierStyle(v.tier).meaning}
-            </p>
-          )}
-
           {stops.length > 0 && (
             <div className="picker" role="group" aria-labelledby={`${uid}-pick`}>
               <p id={`${uid}-pick`} className="sr-only">
@@ -200,6 +194,7 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
             <StopSummary
               ref={summaryRef}
               stop={selected}
+              runTier={v.tier}
               sd={sd}
               nameOf={nameOf}
               actions={
@@ -299,8 +294,8 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
 
 
 /** The chosen stop: actual if reported, else the estimate and its range, else why there is none. */
-const StopSummary = forwardRef<HTMLElement, { stop: StopView; sd: string; nameOf: NameOf; actions: ReactNode }>(function StopSummary(
-  { stop, sd, nameOf, actions },
+const StopSummary = forwardRef<HTMLElement, { stop: StopView; sd: string; nameOf: NameOf; actions: ReactNode; runTier: RunView["tier"] }>(function StopSummary(
+  { stop, sd, nameOf, actions, runTier },
   ref,
 ) {
   const f = stop.forecast;
@@ -318,11 +313,11 @@ const StopSummary = forwardRef<HTMLElement, { stop: StopView; sd: string; nameOf
     if (f.window) range = `${formatIST(f.window.lo, sd)}–${formatIST(f.window.hi, sd)}`;
     compareTo = f.eta;
   } else if (f) {
-    primary = "Arrival time unavailable";
+    primary = "No estimate";
   } else if (stop.status === "passed") {
     primary = "Passed, no time reported";
   } else {
-    primary = "No estimate for this stop";
+    primary = "No estimate";
   }
   return (
     <section ref={ref} tabIndex={-1} className={`summary${actual ? " is-actual" : f?.eta ? " is-estimate" : " is-none"}`} aria-labelledby={`${uid}-h`}>
@@ -342,13 +337,16 @@ const StopSummary = forwardRef<HTMLElement, { stop: StopView; sd: string; nameOf
         <p className="summary-sched num">
           {compareTo && (
             <>
-              <strong>{actual ? formatDelay(diffMin(actual, sched)) : vsSchedule(compareTo, sched)}</strong> ·{" "}
+              <strong className={`delay-text tone-${delayTone(diffMin(compareTo, sched))}`}>
+                {actual ? formatDelay(diffMin(actual, sched)) : vsSchedule(compareTo, sched)}
+              </strong>{" "}
+              ·{" "}
             </>
           )}
           Sched. {formatIST(sched, sd)}
         </p>
       )}
-      {!actual && f && !f.eta && <p className="muted small">{tierStyle(f.tier).meaning}</p>}
+      {!actual && !f?.eta && stop.status !== "passed" && <p className="summary-why">{tierStyle(f?.tier ?? runTier).meaning}</p>}
       {actions}
     </section>
   );
