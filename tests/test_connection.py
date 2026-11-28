@@ -293,3 +293,25 @@ def test_candidates_function_fake():
     c = candidates(e, "12622:2026-11-20", "BZA", at)
     assert {b.train_no for b in c} >= {"67265"}
     assert all(len(b.reaches) <= 3 for b in c)
+
+
+# ------------------------------------------------------------------ default policy
+def test_policy_paired_history_moves_label_one_step():
+    from tle.rider.policy import classify_connection as c
+    assert c(-15, 15) == "at_risk"
+    assert c(-15, 15, paired_rate=0.92, paired_n=25) == "tight"        # strong history lifts
+    assert c(-15, 15, paired_rate=0.92, paired_n=5) == "at_risk"       # too few days
+    assert c(3, 20, paired_rate=0.4, paired_n=20) == "at_risk"         # weak history lowers
+    assert c(12, 30, paired_rate=0.4, paired_n=20) == "tight"
+    assert c(12, 30, paired_rate=0.99, paired_n=40) == "comfortable"   # never above margins' label
+    assert c(-30, -2, paired_rate=0.99, paired_n=40) == "missed"       # never rescues missed
+    assert c(None, 5) == "unknown"
+
+
+def test_policy_alert_floor_and_hysteresis():
+    from tle.rider.policy import alert_should_fire as f
+    assert not f(None, 600, 10, 3)
+    assert not f(600, 603, 1, 3)        # 3-min shift below the 5-min floor
+    assert f(600, 606, 1, 2)
+    assert not f(600, 620, 10, 1)       # needs two agreeing forecasts
+    assert f(600, 620, 10, 2)

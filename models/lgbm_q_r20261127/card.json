@@ -1,0 +1,108 @@
+{
+  "created_at": "2026-11-27T16:34:34+00:00",
+  "version": "lgbm_q_r20261127",
+  "generated_at": "2026-11-27T16:22:16+00:00",
+  "data_source": "pjay-in/indian-railways-delays (NTES, CC BY 4.0), source=pjay_live",
+  "features_version": "2r20261127",
+  "feature_set": "own",
+  "split_dates": {
+    "train": [
+      "2026-10-08",
+      "2026-11-08"
+    ],
+    "calib": [
+      "2026-11-10",
+      "2026-11-16"
+    ],
+    "test": [
+      "2026-11-18",
+      "2026-11-24"
+    ]
+  },
+  "conformal_strata": [
+    "horizon_bucket",
+    "freshness"
+  ],
+  "lag_assumption_min": 2.0,
+  "evidence": "station-reported observations only",
+  "test_overall": [
+    {
+      "model": "carry_forward",
+      "group": "all",
+      "n": 1343208,
+      "n_runs": 10955,
+      "mae": 14.142035336299367,
+      "median_ae": 8.0,
+      "p90_ae": 34.0,
+      "bias": -5.498023388782675,
+      "within5": 0.4084356257556536,
+      "coverage": 0.05367746469645803,
+      "width_median": 0.0,
+      "pinball": 7.0710176681496835,
+      "interval_score": 141.4203533629937
+    },
+    {
+      "model": "lgbm_q_v2",
+      "group": "all",
+      "n": 1343208,
+      "n_runs": 10955,
+      "mae": 8.984853840008471,
+      "median_ae": 4.488865613937378,
+      "p90_ae": 21.50700235366822,
+      "bias": -2.1273740368262715,
+      "within5": 0.5307405852258176,
+      "coverage": 0.7922332207669996,
+      "width_median": 22.354790210723877,
+      "pinball": 3.0006518913217866,
+      "interval_score": 45.09528753961125
+    },
+    {
+      "model": "candidate",
+      "group": "all",
+      "n": 1343208,
+      "n_runs": 10955,
+      "mae": 8.86199551657475,
+      "median_ae": 4.418418049812317,
+      "p90_ae": 21.216266250610353,
+      "bias": -2.2068813334459714,
+      "within5": 0.5354494612896886,
+      "coverage": 0.7899967838190363,
+      "width_median": 21.65421438217163,
+      "pinball": 2.9588841125219076,
+      "interval_score": 44.45654579278348
+    }
+  ],
+  "gate": {
+    "mae": {
+      "15-30": {
+        "delta": -0.07907302960472773,
+        "pct": -1.315299255402255,
+        "ci_lo": -0.09050084837375917,
+        "ci_hi": -0.06624022566001464,
+        "pass": true
+      },
+      "30-60": {
+        "delta": -0.12214696506671174,
+        "pct": -1.4071019172955643,
+        "ci_lo": -0.14135328477278494,
+        "ci_hi": -0.10120814579499872,
+        "pass": true
+      }
+    },
+    "coverage": {
+      "FRESH": {
+        "coverage": 0.7892852675406985,
+        "pass": true
+      },
+      "AGING": {
+        "coverage": 0.7929289467331472,
+        "pass": true
+      },
+      "STALE": {
+        "coverage": 0.787699238111086,
+        "pass": true
+      }
+    }
+  },
+  "replaces": "lgbm_q_v2"
+}

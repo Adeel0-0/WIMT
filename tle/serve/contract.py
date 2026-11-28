@@ -110,6 +110,23 @@ class CorridorStation(BaseModel):
     is_junction: bool = False
 
 
+class GeoStation(BaseModel):
+    """A station with coordinates (datameet stations.json, CC0, ~2016 vintage)."""
+    station: str
+    name: str | None = None
+    lat: float
+    lon: float
+    source: str = "datameet"
+
+
+class GeoRun(RunSummary):
+    """A corridor run placed on the map: linear interpolation between the coordinates of
+    `from_station` and `to_station` using the same fraction as the schematic position."""
+    lat: float
+    lon: float
+    bearing_deg: float | None = None
+
+
 class BoardRow(BaseModel):
     run_id: str
     train_no: str

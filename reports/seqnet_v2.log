@@ -1,0 +1,53 @@
+rows train=6,374,863 (28 cols, 634 MB) calib=1,768,537 es=400,369 ctx_present=[] load 3s rss=nanMB
+own-history events train=1,004,436 calib=279,136 in 1s
+[seqnet] device=cuda amp=bfloat16 groups=954,468
+[seqnet] epoch 1/24 train=3.6154 valid=3.1450 (32.4s)
+[seqnet] epoch 2/24 train=2.8857 valid=3.0001 (30.2s)
+[seqnet] epoch 3/24 train=2.7717 valid=2.9119 (30.4s)
+[seqnet] epoch 4/24 train=2.7155 valid=2.8928 (29.0s)
+[seqnet] epoch 5/24 train=2.6834 valid=2.8951 (32.0s)
+[seqnet] epoch 6/24 train=2.6472 valid=2.8890 (41.8s)
+[seqnet] epoch 7/24 train=2.6273 valid=2.8889 (82.8s)
+[seqnet] epoch 8/24 train=2.6127 valid=2.8542 (66.3s)
+[seqnet] epoch 9/24 train=2.5887 valid=2.8679 (38.7s)
+[seqnet] epoch 10/24 train=2.5644 valid=2.8939 (35.6s)
+[seqnet] epoch 11/24 train=2.5429 valid=2.8799 (33.5s)
+[seqnet] epoch 12/24 train=2.5221 valid=2.8782 (32.2s)
+[seqnet] epoch 13/24 train=2.4946 valid=2.8926 (36.5s)
+[seqnet] epoch 14/24 train=2.4693 valid=2.9392 (38.0s)
+[seqnet] epoch 15/24 train=2.4426 valid=2.9404 (35.6s)
+[seqnet] epoch 16/24 train=2.4178 valid=2.9722 (32.5s)
+[seqnet] epoch 17/24 train=2.3924 valid=2.9601 (33.7s)
+[seqnet] epoch 18/24 train=2.3714 valid=2.9960 (39.5s)
+[seqnet] epoch 19/24 train=2.3537 valid=3.0014 (33.4s)
+[seqnet] epoch 20/24 train=2.3382 valid=3.0075 (32.5s)
+[seqnet] epoch 21/24 train=2.3278 valid=3.0278 (31.3s)
+[seqnet] epoch 22/24 train=2.3194 valid=3.0406 (93.6s)
+[seqnet] epoch 23/24 train=2.3140 valid=3.0416 (99.3s)
+[seqnet] epoch 24/24 train=2.3120 valid=3.0418 (39.3s)
+fit done in 1069s (best epoch 8) {'device': 'cuda', 'amp': 'bfloat16', 'gpu': 'NVIDIA GeForce RTX 3060 Laptop GPU', 'torch': '2.15.0+cu132', 'cuda': '13.2', 'gpu_peak_allocated_mb': 485, 'gpu_peak_reserved_mb': 740} rss=nanMB
+predict done (36s)
+shape: (4, 7)
+┌───────────────┬─────────┬───────────┬──────────┬──────────────┬──────────┬────────────────┐
+│ model         ┆ n       ┆ mae       ┆ coverage ┆ width_median ┆ pinball  ┆ interval_score │
+│ ---           ┆ ---     ┆ ---       ┆ ---      ┆ ---          ┆ ---      ┆ ---            │
+│ str           ┆ i64     ┆ f64       ┆ f64      ┆ f64          ┆ f64      ┆ f64            │
+╞═══════════════╪═════════╪═══════════╪══════════╪══════════════╪══════════╪════════════════╡
+│ carry_forward ┆ 1893489 ┆ 13.985367 ┆ 0.053729 ┆ 0.0          ┆ 6.992684 ┆ 139.853672     │
+│ lgbm_q        ┆ 1893489 ┆ 8.830263  ┆ 0.796976 ┆ 22.332805    ┆ 2.942397 ┆ 44.120606      │
+│ seqnet_v1     ┆ 1893489 ┆ 8.760443  ┆ 0.795338 ┆ 21.594529    ┆ 2.922648 ┆ 43.877213      │
+│ seqnet_v2     ┆ 1893489 ┆ 8.734235  ┆ 0.794838 ┆ 21.204957    ┆ 2.912375 ┆ 43.700085      │
+└───────────────┴─────────┴───────────┴──────────┴──────────────┴──────────┴────────────────┘
+shape: (4, 11)
+┌───────────────┬───────────┬───────┬─────────┬───┬───────────┬────────────┬───────────┬───────────┐
+│ base          ┆ model     ┆ group ┆ n       ┆ … ┆ delta     ┆ pct        ┆ ci_lo     ┆ ci_hi     │
+│ ---           ┆ ---       ┆ ---   ┆ ---     ┆   ┆ ---       ┆ ---        ┆ ---       ┆ ---       │
+│ str           ┆ str       ┆ str   ┆ i64     ┆   ┆ f64       ┆ f64        ┆ f64       ┆ f64       │
+╞═══════════════╪═══════════╪═══════╪═════════╪═══╪═══════════╪════════════╪═══════════╪═══════════╡
+│ carry_forward ┆ seqnet_v2 ┆ all   ┆ 1893489 ┆ … ┆ -5.251132 ┆ -37.547329 ┆ -5.414235 ┆ -5.065793 │
+│ lgbm_q        ┆ seqnet_v2 ┆ all   ┆ 1893489 ┆ … ┆ -0.096027 ┆ -1.08748   ┆ -0.131458 ┆ -0.060223 │
+│ seqnet_v1     ┆ seqnet_v2 ┆ all   ┆ 1893489 ┆ … ┆ -0.026208 ┆ -0.299164  ┆ -0.046684 ┆ -0.006948 │
+│ lgbm_q        ┆ seqnet_v1 ┆ all   ┆ 1893489 ┆ … ┆ -0.069819 ┆ -0.790682  ┆ -0.092026 ┆ -0.03538  │
+└───────────────┴───────────┴───────┴─────────┴───┴───────────┴────────────┴───────────┴───────────┘
+done in 1252s -> reports\seqnet_v2.md
+EXIT 0

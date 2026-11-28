@@ -17,7 +17,8 @@ from tle.models.seqnet import SeqNet, build_history, pack, pinball_loss, sample_
 from tle.models.seqnet.data import fit_stats
 from tle.models.seqnet.model import quantiles_from_head
 
-FAST = dict(d=32, n_heads=2, n_layers=1, threads=4, batch_groups=128, patience=50, lr=3e-3)
+FAST = dict(d=32, n_heads=2, n_layers=1, threads=4, batch_groups=128, patience=50, lr=3e-3,
+            device="cpu")   # tests pin the CPU path; the GPU path has its own (skipped) test
 
 
 def _shuffled(n=1200, seed=0):
@@ -169,3 +170,37 @@ def test_fit_with_history_flag_runs():
     assert p.height == ex.height and p["q50"].null_count() == 0
     with pytest.raises(ValueError):
         m.predict(ex)
+
+
+# ------------------------------------------------------------------ device (C32)
+def test_device_resolution_cpu_and_amp_off_on_cpu():
+    from tle.models.seqnet.train import resolve_amp, resolve_device
+    assert resolve_device("cpu").type == "cpu"
+    assert resolve_device("auto").type == ("cuda" if torch.cuda.is_available() else "cpu")
+    assert resolve_amp("auto", torch.device("cpu")) is None
+    assert resolve_amp("bf16", torch.device("cpu")) is None
+
+
+def test_head_stays_fp32_under_autocast():
+    # bf16 cannot resolve minutes at large horizons: the ETA cumsum must not run in bf16
+    ex = make_examples(300, seed=3)
+    m = SeqNet(**FAST).fit(ex, epochs=1, log=None)
+    p = pack(ex, m.stats)
+    b = {k: torch.from_numpy(getattr(p, k)) for k in ("g_num", "g_cat", "t_num", "h")}
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        q = m.net(b["g_num"], b["g_cat"], b["t_num"], b["h"] + 600.0)
+    assert q.dtype == torch.float32
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA device")
+def test_cuda_amp_fit_predict_and_cpu_reload(tmp_path):
+    ex = make_examples(900, seed=11)
+    m = SeqNet(**{**FAST, "device": "cuda", "amp": "auto"}).fit(ex, ex, epochs=3, log=None)
+    assert m.device_info["device"].startswith("cuda") and m.device_info["amp"] in ("bfloat16", "float16")
+    assert next(m.net.parameters()).is_cuda
+    a = m.predict(ex)
+    assert a.height == ex.height and a["q50"].null_count() == 0
+    m2 = SeqNet.load(m.save(tmp_path / "g"))
+    m2.params["device"] = "cpu"
+    b = m2.predict(ex)
+    np.testing.assert_allclose(a["q50"].to_numpy(), b["q50"].to_numpy(), atol=1e-2)

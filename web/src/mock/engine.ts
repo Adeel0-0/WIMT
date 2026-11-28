@@ -285,9 +285,10 @@ export function mockCorridorRuns(atIso: string): RunSummary[] {
   return out;
 }
 
-export function mockFindRun(trainNo: string): { run_id: string } {
+export function mockFindRun(trainNo: string, date?: string): { run_id: string } {
   const t = TRAINS.find((x) => x.train_no === trainNo);
-  if (!t) throw new Error("404 no such run");
+  // the mock timetable has a single service day (MOCK_DAY)
+  if (!t || (date && date !== MOCK_DAY)) throw new Error("404 no such run");
   return { run_id: runId(t) };
 }
 

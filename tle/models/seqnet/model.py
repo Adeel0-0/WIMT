@@ -1,4 +1,4 @@
-"""SeqNet network (design §9.6, simplified for CPU).
+"""SeqNet network (design §9.6; CPU or CUDA, AMP-safe head).
 
   forecast vector  -> MLP -> g (d)
   own history (opt)-> GRU -> added to g
@@ -53,8 +53,11 @@ class SeqNetModule(nn.Module):
         x = self.t_mlp(t_num) + g[:, None, :] + self.pos.weight[:K][None]
         causal = torch.triu(torch.full((K, K), float("-inf"), device=x.device), diagonal=1)
         x = self.norm(self.enc(x, mask=causal))
-        z, s_lo, s_hi = self.head(x).unbind(-1)
-        return quantiles_from_head(z, s_lo, s_hi, h)
+        # The monotone ETA head (cumsum of minutes) always runs in fp32, also under AMP:
+        # bf16/fp16 cannot resolve a minute at horizons of several hundred minutes.
+        z, s_lo, s_hi = self.head(x).float().unbind(-1)
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            return quantiles_from_head(z, s_lo, s_hi, h.float())
 
 
 def quantiles_from_head(z, s_lo, s_hi, h):

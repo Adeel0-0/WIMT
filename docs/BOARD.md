@@ -1,3 +1,23 @@
+# Agent board — Phase 7 (remaining plans, user-approved 2026-11-27)
+
+User choices: product gaps, real map, data fixes + 2025 archive; integrator implemented default
+policies (labels, overdue HOLD+WIDEN, connection with paired history, alert floor); approved
+downloads: datameet stations.json, airport METAR (not used: weather not selected), CUDA PyTorch;
+promote a retrained champion at the end. Still no outward actions (no push/repo/deploy/sends).
+Geo contract: `GeoStation`, `GeoRun` in tle/serve/contract.py; routes
+`GET /api/v1/geo/stations?stations=` → GeoStation[], `GET /api/v1/geo/runs?stations=&at=|session=`
+→ GeoRun[], `GET /api/v1/geo/track?stations=` → `{"type":"LineString","coordinates":[[lon,lat],…]}`.
+
+| Card | Title | Owner | State | Scope |
+|---|---|---|---|---|
+| C29 | Data fixes, relabel, disrupted runs, 2025 archive ablation | agent-data | Running | `tle/ingest/validate.py`, `tle/features/build.py`, `jobs/relabel.py`, `jobs/archive_ablation.py`, `tests/test_data_fixes.py` |
+| C30 | Product gaps + web map view | agent-product | Running | `web/**`, `tle/api/sse.py`, `tle/api/routes/{chat,crowd,alerts}.py`, `tle/rider/{crowd,alerts}.py`, `tle/serve/engine.py` (hold cache only), `tests/test_product_gaps.py` |
+| C31 | Geo backend: datameet stations → geo routes | agent-geo | Running | `tle/geo/*`, `tle/api/routes/geo.py`, `tests/test_geo.py` |
+| C32 | CUDA PyTorch + seqnet v2 on GPU | agent-gpu | Running | `pyproject.toml` ([tool.uv] index/sources only), `uv.lock`, `tle/models/seqnet/*`, `jobs/train_seqnet.py`, `tests/test_seqnet.py` |
+| C33 | Promote champion, demo update, commit | integrator | Backlog | — |
+
+---
+
 # Agent board — Phase 6 (automation + demo)
 
 No outward actions: no git init/commit/push, no GitHub/HF repo creation, no real Telegram/Claude

@@ -129,9 +129,12 @@ def beat0_ready(c: Checker, allow_fake: bool) -> None:
     c.add("0 setup", "readyz engine", "LakeEngine", f"{code} {eng}",
           code == 200 and (eng == "LakeEngine" or (allow_fake and eng is not None)))
     info = c.get("/replay/info")
-    c.add("0 setup", "replay window (held-out test days)", "2026-11-14..2026-11-23",
+    # Replay window = the CURRENT champion's held-out test days (models/CHAMPION.json card).
+    # lgbm_q_r20261127 (promoted 2026-11-27): holdout 2026-11-18..24, which contains the demo day.
+    c.add("0 setup", "replay window (held-out test days)", "2026-11-18..2026-11-24",
           f"{info['first_day']}..{info['last_day']}",
-          info["first_day"] == "2026-11-14" and info["last_day"] == "2026-11-23")
+          info["first_day"] <= "2026-11-20" <= info["last_day"]
+          and (info["first_day"], info["last_day"]) == ("2026-11-18", "2026-11-24"))
     c.add("0 setup", "replay opens at", "20:30 IST 2026-11-20",
           f"{hm(parse(info['default_start']))} {(parse(info['default_start']) + IST).date()}",
           parse(info["default_start"]) == ist("20:30"))
@@ -256,8 +259,9 @@ def beat_connection(c: Checker) -> None:
     c.add("2 connection", "17215 -> 12704 @BZA, 21:00", "200", str(code), code == 200)
     if code != 200:
         return
-    c.add("2 connection", "label / basis", "at_risk / paired_history",
-          f"{v['label']} / {v['basis']}", v["label"] == "at_risk" and v["basis"] == "paired_history")
+    # Policy (tle/rider/policy.py): margins say at_risk; 23/25 paired history lifts it to tight.
+    c.add("2 connection", "label / basis", "tight / paired_history",
+          f"{v['label']} / {v['basis']}", v["label"] == "tight" and v["basis"] == "paired_history")
     rate, n = v.get("paired_success_rate"), v.get("paired_n")
     c.add("2 connection", "paired history", "23/25 = 0.92",
           f"{rate} of {n}", n == 25 and rate is not None and abs(rate - 0.92) <= 0.01)

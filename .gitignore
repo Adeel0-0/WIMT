@@ -23,3 +23,7 @@ reports/prospective/scores.parquet
 models/lgbm_q_v1/
 models/lgbm_q_v3_all/
 models/lgbm_q_v3_own/
+
+# Superseded first seqnet_v2 attempt (tied v1); kept locally only
+models/seqnet_v2_run1/
+reports/seqnet_v2_run1.*

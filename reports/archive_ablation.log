@@ -1,0 +1,10 @@
+[    29s] hist live ts_arr=162,555 multi ts_arr=179,785
+[    72s] [build] c29_live: {"runs_total": 374011, "runs_exception_excluded": 21313, "runs_sampled": 70207, "issue_events": 1688041, "issue_events_dropped_no_sched_or_delay": 202, "leak_dropped": 1378, "rows": 11136393}
+[    87s] [build] c29_live_disr: {"runs_total": 374011, "runs_exception_excluded": 9435, "runs_sampled": 72610, "runs_disrupted_kept": 2403, "issue_events": 1750016, "issue_events_dropped_no_sched_or_delay": 202, "targets_dropped_after_cut": 38382, "leak_dropped": 1733, "rows": 11518205}
+[   113s] [build] c29_arch: {"runs_total": 1093348, "runs_exception_excluded": 0, "runs_sampled": 218769, "issue_events": 3252210, "issue_events_dropped_no_sched_or_delay": 0, "leak_dropped": 4210, "rows": 20816405}
+[   129s] rows train_a=3,000,000 calib=1,768,537 test=2,498,009 arch=3,000,000 (of 20,707,568 eligible)
+[   132s] disrupted test rows=73,686
+[   509s] A fit 217s
+[  1174s] B1_live+arch_w1 fit 459s
+[  6803s] B05_live+arch_w0.5 fit 5539s
+[  7127s] C fit 205s

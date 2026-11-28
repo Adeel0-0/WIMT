@@ -324,3 +324,25 @@ export interface HandoffView {
 
 export const BACKUP_NOTE = "From the timetable; check seat availability with IRCTC/NTES.";
 export const CROWD_TOOLTIP = "Passenger report, not official";
+
+// ---------------------------------------------------------------- Phase 7: geo (card C30 / C31)
+/** A station with coordinates (datameet stations.json, CC0, ~2016 vintage). */
+export interface GeoStation {
+  station: string;
+  name?: string | null;
+  lat: number;
+  lon: number;
+  source?: string;
+}
+
+/** A corridor run placed on the map (interpolated between its from/to stations). */
+export interface GeoRun extends RunSummary {
+  lat: number;
+  lon: number;
+  bearing_deg?: number | null;
+}
+
+export interface GeoTrack {
+  type: "LineString";
+  coordinates: [number, number][];
+}

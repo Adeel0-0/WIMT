@@ -32,6 +32,13 @@ AGE_MAX_MIN = 60.0
 FRESH_SHARE = 0.5
 AGING_MIN, STALE_MIN = 15.0, 45.0
 
+# C29 builder options (both default OFF so v1/v2 stay reproducible).
+# disrupted=True keeps runs whose exceptions are ALL in DISRUPTED_KEEP_KINDS, using only targets
+# up to the run's cut point; every other exception kind (cancelled, not_started, unknown) still
+# excludes the whole run.
+DISRUPTED_KEEP_KINDS = ("incomplete", "partially_cancelled", "diverted")
+DISRUPTED_EXCLUDE_KINDS = ("cancelled", "not_started")
+
 
 def freshness_expr(col: str = "evidence_age_min") -> pl.Expr:
     c = pl.col(col)

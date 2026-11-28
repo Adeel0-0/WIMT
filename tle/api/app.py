@@ -75,7 +75,7 @@ def create_app(engine: ServeEngine | None = None, *, static_dir: Path | str | No
     # always boots while cards are in progress.
     import importlib  # noqa: PLC0415
 
-    for mod in ("connections", "alerts", "chat", "crowd"):
+    for mod in ("connections", "alerts", "chat", "crowd", "geo"):
         try:
             app.include_router(importlib.import_module(f"tle.api.routes.{mod}").router)
         except ModuleNotFoundError as e:

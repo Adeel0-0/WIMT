@@ -9,7 +9,7 @@ A service date is scored when it is
 Examples are built with EXACTLY the v2 settings (20% run sample, seed 0, evidence age
 U[0, 60] half the time, frozen hist priors from data/lake/features/v=2/_hist) and written to
 data/lake/features/v=2p/. Scored: champion (+ calib.json widen + monotone, as jobs/train.py),
-challenger seqnet_v1 (if loadable), carry_forward, hist_recovery, on their common rows.
+challenger seqnet_v2 (if loadable; GPU-trained, see reports/seqnet_v2.md), carry_forward, hist_recovery, on their common rows.
 
 Outputs (reports/prospective/):
   scores.parquet   one row per (model, eligible example on common support), appended per day
@@ -34,7 +34,7 @@ FEATURES_VERSION = "2p"
 OUT_DIR = Path("reports/prospective")
 SCORES = "scores.parquet"
 CF, HR = "carry_forward", "hist_recovery"
-CHALLENGER = Path("models/seqnet_v1")
+CHALLENGER = Path("models/seqnet_v2")
 
 
 # ------------------------------------------------------------------------------- date selection

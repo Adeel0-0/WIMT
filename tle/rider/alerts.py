@@ -29,7 +29,11 @@ Other kinds:
   skipped gracefully when missing or failing); fires when the label worsens.
 
 Privacy: Telegram chat ids are stored exactly as the user gave them (needed to deliver) and
-only ever logged as a salted hash. Optional SQLite persistence (e.g. data/alerts.db).
+only ever logged as a salted hash. Optional SQLite persistence (`store_path`; the API uses env
+TLE_RIDER_DB, default data/rider.db): subscriptions, their state-machine memory (confirmations,
+cooldown, dedupe keys, leave-by sent, last connection label) and the in-app alert history
+(last IN_APP_KEEP per session) are reloaded on start, so a restart neither loses alerts nor
+re-sends them. Expiry is unchanged (run end + 1 h; expired subscriptions stay listed).
 """
 from __future__ import annotations
 
@@ -58,6 +62,7 @@ LEAVE_BUFFER_MIN = 10.0
 UNSUB_PATH = "/api/v1/alerts/unsubscribe/"
 _LABEL_RANK = {"comfortable": 0, "tight": 1, "at_risk": 2, "missed": 3}
 _LOG_SALT = secrets.token_bytes(16)
+IN_APP_KEEP = 200            # alert events kept per session in the DB (= in-app ring size)
 
 
 def hash_id(value: str | None) -> str:
@@ -86,6 +91,28 @@ class _Track:
     leave_sent: bool = False
     last_label: str | None = None
 
+    def to_json(self) -> str:
+        return json.dumps({
+            "confirmations": self.confirmations, "last_fc_id": self.last_fc_id,
+            "cooldown_until": self.cooldown_until.isoformat() if self.cooldown_until else None,
+            "sent_keys": sorted(list(k) for k in self.sent_keys),
+            "leave_sent": self.leave_sent, "last_label": self.last_label})
+
+    @classmethod
+    def from_json(cls, token: str, text: str | None) -> "_Track":
+        tr = cls(token=token)
+        if not text:
+            return tr
+        d = json.loads(text)
+        tr.confirmations = int(d.get("confirmations") or 0)
+        tr.last_fc_id = d.get("last_fc_id")
+        cu = d.get("cooldown_until")
+        tr.cooldown_until = _utc(datetime.fromisoformat(cu)) if cu else None
+        tr.sent_keys = {tuple(k) for k in d.get("sent_keys") or ()}
+        tr.leave_sent = bool(d.get("leave_sent"))
+        tr.last_label = d.get("last_label")
+        return tr
+
 
 class AlertService:
     def __init__(self, engine, store_path: str | Path | None = None, channels: dict | None = None):
@@ -101,6 +128,7 @@ class AlertService:
         self._by_token: dict[str, str] = {}
         self.deliveries: deque = deque(maxlen=500)      # (alert_id, channel, delivered, reason)
         self._lock = threading.RLock()
+        self._saved_track: dict[str, str] = {}
         self._db: sqlite3.Connection | None = None
         if store_path is not None:
             p = Path(store_path)
@@ -108,22 +136,55 @@ class AlertService:
             self._db = sqlite3.connect(str(p), check_same_thread=False)
             self._db.execute("CREATE TABLE IF NOT EXISTS subscriptions ("
                              "sub_id TEXT PRIMARY KEY, token TEXT UNIQUE, body TEXT NOT NULL)")
+            cols = {r[1] for r in self._db.execute("PRAGMA table_info(subscriptions)")}
+            if "track" not in cols:       # C20-era files had no state-machine column
+                self._db.execute("ALTER TABLE subscriptions ADD COLUMN track TEXT")
+            self._db.execute("CREATE TABLE IF NOT EXISTS alert_events ("
+                             "alert_id TEXT PRIMARY KEY, session TEXT, at TEXT NOT NULL, "
+                             "body TEXT NOT NULL)")
             self._db.commit()
             self._load()
 
     # ------------------------------------------------------------------ persistence
     def _load(self) -> None:
-        for sub_id, token, body in self._db.execute("SELECT sub_id, token, body FROM subscriptions"):
+        self._saved_track: dict[str, str] = {}
+        for sub_id, token, body, track in self._db.execute(
+                "SELECT sub_id, token, body, track FROM subscriptions"):
             sub = Subscription.model_validate_json(body)
             self._subs[sub_id] = sub
-            self._track[sub_id] = _Track(token=token)
+            self._track[sub_id] = _Track.from_json(token, track)
+            self._saved_track[sub_id] = self._track[sub_id].to_json()
             self._by_token[token] = sub_id
+        for session, body in self._db.execute(
+                "SELECT session, body FROM alert_events ORDER BY at, rowid"):
+            self.in_app.store(session, AlertEvent.model_validate_json(body))
 
     def _save(self, sub: Subscription) -> None:
         if self._db is None:
             return
-        self._db.execute("INSERT OR REPLACE INTO subscriptions VALUES (?, ?, ?)",
-                         (sub.sub_id, self._track[sub.sub_id].token, sub.model_dump_json()))
+        tr = self._track[sub.sub_id]
+        tj = tr.to_json()
+        self._db.execute("INSERT OR REPLACE INTO subscriptions (sub_id, token, body, track) "
+                         "VALUES (?, ?, ?, ?)", (sub.sub_id, tr.token, sub.model_dump_json(), tj))
+        self._db.commit()
+        self._saved_track[sub.sub_id] = tj
+
+    def _save_track_if_changed(self, sub_id: str) -> None:
+        if self._db is None or sub_id not in self._subs:
+            return
+        if self._track[sub_id].to_json() != self._saved_track.get(sub_id):
+            self._save(self._subs[sub_id])
+
+    def _save_event(self, session: str | None, ev: AlertEvent) -> None:
+        if self._db is None:
+            return
+        self._db.execute("INSERT OR REPLACE INTO alert_events VALUES (?, ?, ?, ?)",
+                         (ev.alert_id, session, ev.at.isoformat(), ev.model_dump_json()))
+        # same cap as the in-app ring: keep the newest IN_APP_KEEP per session
+        self._db.execute(
+            "DELETE FROM alert_events WHERE session IS ? AND alert_id NOT IN ("
+            "SELECT alert_id FROM alert_events WHERE session IS ? ORDER BY at DESC, rowid DESC "
+            "LIMIT ?)", (session, session, IN_APP_KEEP))
         self._db.commit()
 
     def _drop(self, sub_id: str) -> None:
@@ -224,7 +285,8 @@ class AlertService:
                     log.warning("alert %s: run %s not found at %s", sub.sub_id, sub.run_id, at)
                     continue
                 if ev is not None:
-                    out.append(self._deliver(sub, ev))
+                    out.append(self._deliver(self._subs.get(sub.sub_id, sub), ev))
+                self._save_track_if_changed(sub.sub_id)
         return out
 
     def _set(self, sub: Subscription, **upd) -> Subscription:
@@ -393,6 +455,7 @@ class AlertService:
             delivered, reason = ch.send(sub, ev)
         ev = ev.model_copy(update={"delivered": delivered})
         self.in_app.store(sub.session, ev)        # every alert is also visible in-app
+        self._save_event(sub.session, ev)
         self.deliveries.append((ev.alert_id, sub.channel, delivered, reason))
         log.info("alert %s sub=%s kind=%s channel=%s delivered=%s reason=%s chat=%s",
                  ev.alert_id, sub.sub_id, ev.kind, sub.channel, delivered, reason,

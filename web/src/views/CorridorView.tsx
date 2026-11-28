@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReplayInfo } from "../types";
 import { useApi, useLoad, type Replay } from "../hooks";
 import { CorridorTwin } from "../components/CorridorTwin";
@@ -9,23 +9,45 @@ import { HoldPanel } from "../components/HoldPanel";
 import { ErrorNote, PanelBoundary } from "../components/bits";
 import { istDate } from "../lib/time";
 
-type Detail = { kind: "run"; id: string } | { kind: "station"; code: string } | null;
+export type Detail = { kind: "run"; id: string } | { kind: "station"; code: string } | null;
 
-export function CorridorView({ info, replay }: { info: ReplayInfo; replay: Replay }) {
+/** Bumps every `ms` of wall time (slow fallback poll). */
+export function useWallTick(ms: number): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setN((x) => x + 1), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return n;
+}
+
+interface Props {
+  info: ReplayInfo;
+  replay: Replay;
+  /** Debounced stream change counters (one refresh per burst of SSE events). */
+  version: number;
+  runVersions: Record<string, number>;
+  detail: Detail;
+  onDetail: (d: Detail) => void;
+}
+
+export function CorridorView({ info, replay, version, runVersions, detail, onDetail: setDetail }: Props) {
   const api = useApi();
   const rider = useRider();
   const codes = info.corridor.map((c) => c.station);
   const stations = rider.stations;
   // Data follows the clock at most once a second of wall time, and immediately on change events.
   const atT = rider.at;
-  const at5 = bucket(atT, 5);
+  // Crowd overlay: reloads on `crowd.report` SSE events (crowdVersion) and our own reports; a slow
+  // fallback poll (2 min wall, or a 30-min jump of the replay clock) covers a dropped stream.
+  const at30 = bucket(atT, 30);
+  const slow = useWallTick(120_000);
   const crowd = useLoad(
     rider.sessionId ? (s) => api.crowdReports(rider.sessionId, codes, s) : null,
-    [api, rider.sessionId, codes.join(","), rider.crowdVersion, at5],
+    [api, rider.sessionId, codes.join(","), rider.crowdVersion, at30, slow],
   );
-  const runs = useLoad((s) => api.corridorRuns(codes, atT, s), [api, atT, replay.stream.version]);
-  const [detail, setDetail] = useState<Detail>(null);
-  const serviceDate = istDate(info.default_start);
+  const runs = useLoad((s) => api.corridorRuns(codes, atT, s), [api, atT, version]);
+  const serviceDate = istDate(atT);
 
   const runList = runs.data ?? [];
   const selectedRun = detail?.kind === "run" ? detail.id : null;
@@ -60,7 +82,7 @@ export function CorridorView({ info, replay }: { info: ReplayInfo; replay: Repla
             <RunPanel
               runId={detail.id}
               at={atT}
-              runVersion={replay.stream.runVersions[detail.id] ?? 0}
+              runVersion={runVersions[detail.id] ?? 0}
               onClose={() => setDetail(null)}
             />
           )}
@@ -68,7 +90,7 @@ export function CorridorView({ info, replay }: { info: ReplayInfo; replay: Repla
             <StationBoard
               station={stations.find((s) => s.station === detail.code) ?? { station: detail.code, offset_min: 0 }}
               at={atT}
-              version={replay.stream.version}
+              version={version}
               serviceDate={serviceDate}
               onSelectRun={(id) => setDetail({ kind: "run", id })}
               onClose={() => setDetail(null)}

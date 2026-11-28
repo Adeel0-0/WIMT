@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ConnState } from "../lib/stream";
 import { SPEEDS } from "../hooks";
 import { formatClock, formatIST, formatLongDate, istDayStart } from "../lib/time";
+import { istInstant, istParts } from "../lib/urlState";
 import { ATTRIBUTION } from "../types";
 
 interface Props {
@@ -13,6 +14,57 @@ interface Props {
   onPaused: (p: boolean) => void;
   onSpeed: (s: number) => void;
   onSeek: (at: string) => void;
+  /** Replay days the user can pick (replay_info.first_day..last_day). */
+  days?: string[];
+  /** Look up a train number on the shown day; resolve to an error message, or null when found. */
+  onFindTrain?: (trainNo: string, day: string) => Promise<string | null>;
+}
+
+const dayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+
+function TrainSearch({ day, onFind }: { day: string; onFind: (no: string, day: string) => Promise<string | null> }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const no = q.trim();
+    if (!no) {
+      setMsg("Type a train number, for example 12712.");
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      setMsg(await onFind(no, day));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="train-search" role="search" onSubmit={submit}>
+      <label htmlFor="train-q">Find a train</label>
+      <div className="train-search-row">
+        <input
+          id="train-q"
+          type="search"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Train no."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-describedby="train-q-msg"
+          maxLength={8}
+        />
+        <button type="submit" className="btn" disabled={busy}>
+          {busy ? "Finding…" : "Find"}
+        </button>
+      </div>
+      <p id="train-q-msg" className="train-search-msg" role="status">
+        {msg ?? ""}
+      </p>
+    </form>
+  );
 }
 
 const CONN_TEXT: Record<ConnState, string> = {
@@ -23,7 +75,8 @@ const CONN_TEXT: Record<ConnState, string> = {
   closed: "Stream closed",
 };
 
-export function ReplayBar({ at, paused, speed, conn, mock, onPaused, onSpeed, onSeek }: Props) {
+export function ReplayBar({ at, paused, speed, conn, mock, onPaused, onSpeed, onSeek, days = [], onFindTrain }: Props) {
+  const { day, t } = istParts(at);
   const dayStart = Date.parse(istDayStart(at));
   const minute = Math.floor((Date.parse(at) - dayStart) / 60000);
   const [draft, setDraft] = useState<number | null>(null);
@@ -85,6 +138,22 @@ export function ReplayBar({ at, paused, speed, conn, mock, onPaused, onSpeed, on
             <span className="conn-dot" aria-hidden="true" />
             {CONN_TEXT[conn]}
           </p>
+        </div>
+        <div className="day-row">
+          {days.length > 1 && (
+            <div className="day-pick">
+              <label htmlFor="replay-day">Replay day</label>
+              <select id="replay-day" value={days.includes(day) ? day : ""} onChange={(e) => e.target.value && onSeek(istInstant(e.target.value, t))}>
+                {!days.includes(day) && <option value="">{day}</option>}
+                {days.map((d) => (
+                  <option key={d} value={d}>
+                    {dayLabel.format(new Date(d + "T00:00:00Z"))}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {onFindTrain && <TrainSearch day={day} onFind={onFindTrain} />}
         </div>
         <div className="scrubber">
           <label htmlFor="scrub" className="sr-only">

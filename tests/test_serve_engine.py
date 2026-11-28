@@ -156,7 +156,10 @@ def test_overdue_calls_policy(env, monkeypatch):
     od = [s.forecast for s in rv.stops if s.forecast and s.forecast.overdue]
     assert calls and od
     assert {f.fc_id for f in od} == {c[0] for c in calls}
-    assert all("Awaiting arrival confirmation" in f.reasons for f in od)
+    # policy: hold the ETA, say it is unconfirmed (wording changes after 30 min overdue)
+    assert all(any(r.startswith(("Awaiting arrival confirmation", "Arrival not confirmed"))
+                   for r in f.reasons) for f in od)
+    assert all(f.window is None or f.window.hi >= at for f in od)
 
 
 def test_exception_run_has_no_eta(env):

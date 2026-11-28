@@ -4,6 +4,8 @@ Two kinds of problem:
   * row-level  -> the row moves to `quarantine[table]` with a `_reason`
                   (several problems are joined with ";").
   * run-level  -> a row in `run_flags` (run_id, service_date, flag, detail); rows are kept.
+  * actual-level label rule (C29) -> implausible reported arrivals keep their row but get
+                  `label_eligible = False`; their runs get a `delay_spike` run flag.
 
 Everything is vectorised Polars. Run flags are computed on the *clean* frames.
 """
@@ -18,7 +20,25 @@ from tle.ingest.base import EventBatch
 
 VALIDATED = ("schedule_rev", "observation", "actual", "exception")
 RUN_FLAGS_SCHEMA = {"run_id": pl.Utf8, "service_date": pl.Date, "flag": pl.Utf8, "detail": pl.Utf8}
-RUN_FLAGS = ("sched_backwards", "actual_backwards", "delay_mismatch", "no_actuals", "exception_with_actuals")
+RUN_FLAGS = ("sched_backwards", "actual_backwards", "delay_mismatch", "no_actuals", "exception_with_actuals",
+             "delay_spike")
+
+# Actual-level label rule (card C29, thresholds from reports/data_fixes.md, pjay_live 10-10..11-25).
+# A reported arrival is NOT label-eligible when its delay is implausible given the run's other
+# reported times. Delay of a neighbouring event = previous / next reported ARR or DEP delay of the
+# same run in (seq, ARR<DEP) order. Data is never deleted; only `label_eligible` is cleared.
+#   spike           delay jumps up >= SPIKE_MIN vs the previous reported event AND falls back by
+#                   >= SPIKE_MIN at the next one (p99.99 of one-segment recovery is 77 min).
+#   terminal_jump   last reported event of the run and the delay jumps up >= TERMINAL_JUMP_MIN
+#                   with nothing later to confirm it (67256:2026-11-20 at BZA, +786 min; next-day
+#                   stamps of ~+1440 min). Last reported events are 7.9% of arrivals but 38.5% of
+#                   jumps >= 360 min, so most such jumps are artefacts.
+#   time_inversion  the arrival time is more than INVERSION_MIN after the NEXT reported event of
+#                   the run (reported after the train had already moved on).
+SPIKE_MIN = 120
+TERMINAL_JUMP_MIN = 360
+INVERSION_MIN = 30
+SPIKE_REASONS = ("spike", "terminal_jump", "time_inversion")
 
 _EVENT_ORDER = {"ARR": 0, "DEP": 1}
 
@@ -198,6 +218,91 @@ def _exception_with_actuals(obs: pl.DataFrame, exc: pl.DataFrame) -> pl.DataFram
     return _flag_frame(g, "exception_with_actuals", pl.col("n"))
 
 
+# --------------------------------------------------------------------------- actual-level rule
+
+def actual_spike_rows(
+    act: pl.DataFrame,
+    *,
+    spike_min: int = SPIKE_MIN,
+    terminal_jump_min: int = TERMINAL_JUMP_MIN,
+    inversion_min: int = INVERSION_MIN,
+) -> pl.DataFrame:
+    """Arrivals whose reported delay is implausible. Returns run_id, seq, spike_reason
+    (one of SPIKE_REASONS; several joined by ";"), jump_in, jump_out (minutes).
+
+    Uses ARR/DEP times whose reported flag is True or null (null = archive without a flag);
+    NTES-filled (False) times are ignored. Runs are processed independently (vectorised).
+    """
+    base = act.select("run_id", "seq", "act_arr", "act_dep", "arr_reported", "dep_reported",
+                      "arr_delay_min", "dep_delay_min")
+    arr = base.filter(pl.col("arr_reported").fill_null(True) & pl.col("act_arr").is_not_null()
+                      & pl.col("arr_delay_min").is_not_null()).select(
+        "run_id", "seq", pl.lit(0, dtype=pl.Int8).alias("_rk"), pl.col("act_arr").alias("_t"),
+        pl.col("arr_delay_min").alias("_d"))
+    dep = base.filter(pl.col("dep_reported").fill_null(True) & pl.col("act_dep").is_not_null()
+                      & pl.col("dep_delay_min").is_not_null()).select(
+        "run_id", "seq", pl.lit(1, dtype=pl.Int8).alias("_rk"), pl.col("act_dep").alias("_t"),
+        pl.col("dep_delay_min").alias("_d"))
+    # Per stop: first (ARR else DEP) and last (DEP else ARR) usable delay; neighbours are the
+    # previous / next STOP with a usable time (the same stop's departure is not a neighbour).
+    stops = (
+        pl.concat([arr, dep]).filter(pl.col("run_id").is_not_null() & pl.col("seq").is_not_null())
+        .sort("run_id", "seq", "_rk")
+        .group_by("run_id", "seq", maintain_order=True)
+        .agg(pl.col("_d").first().alias("_fd"), pl.col("_t").first().alias("_ft"),
+             pl.col("_d").last().alias("_ld"))
+        .with_columns(
+            pl.col("_ld").shift(1).over("run_id").alias("_pd"),
+            pl.col("_fd").shift(-1).over("run_id").alias("_nd"),
+            pl.col("_ft").shift(-1).over("run_id").alias("_nt"),
+        )
+        .select("run_id", "seq", "_pd", "_nd", "_nt")
+    )
+    ev = (
+        arr.join(stops, on=["run_id", "seq"], how="inner")
+        .with_columns((pl.col("_d") - pl.col("_pd")).alias("jump_in"),
+                      (pl.col("_d") - pl.col("_nd")).alias("jump_out"))
+    )
+    spike = (pl.col("jump_in") >= spike_min) & (pl.col("jump_out") >= spike_min)
+    term = pl.col("_nd").is_null() & (pl.col("jump_in") >= terminal_jump_min)
+    inv = pl.col("_t") > pl.col("_nt") + pl.duration(minutes=inversion_min)
+    reason = pl.concat_str([
+        pl.when(spike.fill_null(False)).then(pl.lit("spike")),
+        pl.when(term.fill_null(False)).then(pl.lit("terminal_jump")),
+        pl.when(inv.fill_null(False)).then(pl.lit("time_inversion")),
+    ], separator=";", ignore_nulls=True)
+    return (
+        ev.with_columns(reason.alias("spike_reason"))
+        .filter(pl.col("spike_reason").str.len_chars() > 0)
+        .select("run_id", "seq", "spike_reason", "jump_in", "jump_out")
+    )
+
+
+def apply_spike_rule(act: pl.DataFrame, **kw) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Clear `label_eligible` on spiky arrivals (rows kept, order kept). Returns (actual, spikes)."""
+    sp = actual_spike_rows(act, **kw)
+    if sp.height == 0:
+        return act, sp
+    out = (
+        act.join(sp.select("run_id", "seq", pl.lit(True).alias("_spk")), on=["run_id", "seq"],
+                 how="left", maintain_order="left")
+        .with_columns(pl.when(pl.col("_spk").fill_null(False)).then(pl.lit(False))
+                      .otherwise(pl.col("label_eligible")).alias("label_eligible"))
+        .drop("_spk")
+    )
+    return out, sp
+
+
+def _delay_spike(spikes: pl.DataFrame, act: pl.DataFrame) -> pl.DataFrame:
+    if spikes.height == 0:
+        return _empty_flags()
+    sd = act.group_by("run_id").agg(pl.col("service_date").first())
+    g = (spikes.join(sd, on="run_id", how="left").group_by("run_id")
+         .agg(pl.col("service_date").first(), pl.len().alias("n"),
+              pl.col("spike_reason").unique().sort().str.join(",").alias("why")))
+    return _flag_frame(g, "delay_spike", pl.format("{} ({})", pl.col("n"), pl.col("why")))
+
+
 # --------------------------------------------------------------------------- entry point
 
 def validate(
@@ -222,6 +327,9 @@ def validate(
 
     sched, obs = clean.get("schedule_rev"), clean.get("observation")
     act, exc = clean.get("actual"), clean.get("exception")
+    act, spikes = apply_spike_rule(act)
+    if "actual" in batch.frames:
+        clean.frames["actual"] = act
     flags = pl.concat([
         _empty_flags(),
         _sched_backwards(sched),
@@ -229,14 +337,18 @@ def validate(
         _delay_mismatch(obs, sched, mismatch_tol_min),
         _no_actuals(sched, obs, act, exc),
         _exception_with_actuals(obs, exc),
+        _delay_spike(spikes, act),
     ]).sort("flag", "run_id")
 
     return ValidationResult(
         clean=clean,
         quarantine=quarantine,
         run_flags=flags,
-        params={"delay_min_range": (lo, hi), "mismatch_tol_min": mismatch_tol_min},
+        params={"delay_min_range": (lo, hi), "mismatch_tol_min": mismatch_tol_min,
+                "spike_min": SPIKE_MIN, "terminal_jump_min": TERMINAL_JUMP_MIN,
+                "inversion_min": INVERSION_MIN},
     )
 
 
-__all__ = ["ValidationResult", "validate", "delay_mismatch_rows", "RUN_FLAGS"]
+__all__ = ["ValidationResult", "validate", "delay_mismatch_rows", "RUN_FLAGS", "actual_spike_rows",
+           "apply_spike_rule", "SPIKE_MIN", "TERMINAL_JUMP_MIN", "INVERSION_MIN"]

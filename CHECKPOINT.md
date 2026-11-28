@@ -1,9 +1,12 @@
 # CHECKPOINT — Train Delay & Dynamic ETA Predictor (India only)
 
-**Status:** Phase 0 (data access) — IN PROGRESS
+**Status:** ALL PHASES (0–6) COMPLETE — session closed by user 2026-11-27. Writer released.
+No processes running (dev API on :8000 stopped). Resume: read "Remaining user decisions" below.
 **Owner:** Claude session (writer). Release when paused.
 **Last updated:** 2026-11-26
-**Git:** not a git repo yet.
+**Git:** repo initialised 2026-11-27 on branch `main`; first commit `56de400` (267 files,
+no remote). Ignored: data/, .venv, web/node_modules, web/dist, experimental models
+(lgbm_q_v1, lgbm_q_v3_*), reports/prospective/scores.parquet.
 
 ## Objective
 Build the full India-only system described in the research brief
@@ -201,5 +204,47 @@ assistant, alerts, etc. User wants **as much Indian data as possible**; preproce
   (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN + TLE_TELEGRAM_SEND=1); policy stubs (labels.py,
   serve/policy.py, rider/policy.py); weather data approval; CUDA torch for the RTX 3060.
 
+## Phase 7 (remaining plans) — IN PROGRESS (user: "implement the other plans", 2026-11-27)
+- User choices: product gaps, real map, data fixes + 2025 archive; integrator writes policy
+  defaults; downloads approved: datameet stations.json, airport METAR (unused — weather not
+  selected), CUDA PyTorch; promote retrained champion at the end.
+- DONE + committed `398ba69`: default policies (labels: reported live / archive-with-time;
+  overdue HOLD+WIDEN now+10; connection paired-history one-step; alert 5-min floor + 2 confirms),
+  GeoStation/GeoRun contract, geo router slot. Suite 256 passed.
+- C31 geo DONE (17 tests; datameet stations.json 1,864,683 B sha256 9bd5e1da…; BZA corridor 8/8
+  coords; /geo/* routes). C32 changed pyproject to CUDA index cu132 (win only) → ALWAYS use
+  `uv run --no-sync` until C32 finishes, or a 2.5 GB sync starts.
+- C29 interrupted by usage limit (2026-11-27), resumed via SendMessage. If lost: `git diff 398ba69`
+  shows its partial work in tle/ingest/validate.py, tle/features/build.py, jobs/.
+- C30 DONE (product gaps + Map tab; data/rider.db persistence; demo URL
+  `/?day=2026-11-20&t=20:30&paused=1&speed=60&train=12712`). C32 DONE: CUDA torch 2.15.0+cu132
+  works on RTX 3060; seqnet_v2 (GPU, all 954k groups) test MAE 8.734 vs champion 8.830 (−1.09%,
+  CI < 0), coverage 79.5%. Daily challenger switched to models/seqnet_v2 (jobs/daily.py,
+  tle/ops/prospective.py). seqnet_v2_run1 gitignored. Finished-card tests: 143 passed.
+- C29 DONE: spike/terminal_jump/time_inversion label rules (636 live, 353 archive), relabel run
+  (pjay_live eligible 4,839,499→4,837,275; pjay_2025 0→16,275,706), disrupted= and
+  archive_evidence= builder flags; ablation: archive +5.3% worse, disrupted +2.0% overall
+  (−14% on disrupted runs) → champion recipe stays v2 live-only. Ran 2 h (orphaned duplicate
+  run after the usage-limit cut; my stop attempt was permission-denied; it finished on its own).
+- Committed `bd2cda9` (Phase 7 integration). Suite 294 py + 67 web.
+- C33 DONE: retrain PROMOTED `models/lgbm_q_r20261127` (train 10-08..11-08, calib 11-10..16,
+  holdout 11-18..24: MAE 8.9 vs v2 9.0 vs CF 14.1; coverage 79.0%; report
+  reports/retrain_20261127T162216.md). Replay window now 2026-11-18..24 (still contains demo day
+  11-20). demo_check updated (window, connection label "tight") → 56/56 PASS. DEMO.md updated
+  (paused cue URL, Map tab, tight label + policy wording, promotion numbers). Browser-verified:
+  cue URL opens paused with 12712 panel; Map tab shows 31 trains with OSM tiles.
+- PHASE 7 DONE. Remaining for the user: GitHub/HF repo + push, Docker Desktop upgrade, API keys,
+  weather (METAR approved but not selected). Seqnet_v2 is challenger, not champion (LightGBM kept
+  for CPU serving + SHAP).
+- Integrator next (C33): integrate, full suite, run jobs/retrain.py with C29's recommended config
+  (PROMOTE), update docs/DEMO.md + jobs/demo_check.py to new champion numbers (connection label
+  17215→12704 is now "tight" under the new policy), browser check, commit.
+
+## Design doc sync (2026-11-28)
+- `docs/system-design.html` updated to v2 "as built" (status section §00, built/changed/not-built
+  pills, real holdout numbers, actual module tree, storage, /api/v1 routes, ladder DARK>60,
+  seqnet instead of GNN, ablation outcomes, policy defaults, deployment status, open items).
+  Republished to https://claude.ai/artifact/RBwVNy4FDnUqqMts8dBnca. NOT committed to git.
+
 ## Next concrete step
-After approval: `uv run scripts/download_sources.py --tier core` (then `--tier large`).
+User decisions listed under Phase 6/7 (GitHub + HF repo, keys, Docker upgrade, weather).

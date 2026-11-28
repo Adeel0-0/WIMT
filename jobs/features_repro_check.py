@@ -44,10 +44,18 @@ def main(argv: list[str] | None = None) -> int:
     if s.height != n.height:
         print("ROW COUNT DIFFERS")
         return 1
-    bad = [c for c in cols if not s.select(c).equals(n.select(c), null_equal=True)]
+    # label_eligible is DATA, not code: it follows the lake's current label policy and changes
+    # whenever jobs/relabel.py runs (e.g. C29's spike rule). Report it, don't fail on it.
+    label_cols = {"label_eligible"}
+    bad = [c for c in cols if c not in label_cols
+           and not s.select(c).equals(n.select(c), null_equal=True)]
     for c in bad:
         print("column differs:", c)
-    print("IDENTICAL" if not bad else f"{len(bad)} columns differ")
+    for c in label_cols & set(cols):
+        diff = s.select((pl.col(c) != n[c]).fill_null(True).sum()).item()
+        if diff:
+            print(f"note: {c} differs on {diff:,} rows (lake relabelled since v2 was built)")
+    print("IDENTICAL (features)" if not bad else f"{len(bad)} feature columns differ")
     return 0 if not bad else 1
 
 

@@ -1,0 +1,4 @@
+{
+  "_comment": "Alias map: lake/pjay code -> datameet code. Only add an alias when the datameet file itself shows the same station under another code (same name). Never invent coordinates. Empty: all 8 BZA_CORRIDOR codes are present in datameet stations.json (C31, 2026-11-27).",
+  "aliases": {}
+}

@@ -2038,5 +2038,172 @@
   ],
   "title": "HandoffView",
   "type": "object"
+ },
+ "GeoStation": {
+  "description": "A station with coordinates (datameet stations.json, CC0, ~2016 vintage).",
+  "properties": {
+   "station": {
+    "title": "Station",
+    "type": "string"
+   },
+   "name": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Name"
+   },
+   "lat": {
+    "title": "Lat",
+    "type": "number"
+   },
+   "lon": {
+    "title": "Lon",
+    "type": "number"
+   },
+   "source": {
+    "default": "datameet",
+    "title": "Source",
+    "type": "string"
+   }
+  },
+  "required": [
+   "station",
+   "lat",
+   "lon"
+  ],
+  "title": "GeoStation",
+  "type": "object"
+ },
+ "GeoRun": {
+  "description": "A corridor run placed on the map: linear interpolation between the coordinates of\n`from_station` and `to_station` using the same fraction as the schematic position.",
+  "properties": {
+   "run_id": {
+    "title": "Run Id",
+    "type": "string"
+   },
+   "train_no": {
+    "title": "Train No",
+    "type": "string"
+   },
+   "category": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Category"
+   },
+   "direction": {
+    "enum": [
+     "up",
+     "down"
+    ],
+    "title": "Direction",
+    "type": "string"
+   },
+   "from_station": {
+    "title": "From Station",
+    "type": "string"
+   },
+   "to_station": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "To Station"
+   },
+   "position": {
+    "title": "Position",
+    "type": "number"
+   },
+   "position_inferred": {
+    "default": true,
+    "title": "Position Inferred",
+    "type": "boolean"
+   },
+   "delay_min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Delay Min"
+   },
+   "tier": {
+    "enum": [
+     "FRESH",
+     "AGING",
+     "STALE",
+     "DARK",
+     "EXCEPTION"
+    ],
+    "title": "Tier",
+    "type": "string"
+   },
+   "next_eta": {
+    "anyOf": [
+     {
+      "format": "date-time",
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Next Eta"
+   },
+   "lat": {
+    "title": "Lat",
+    "type": "number"
+   },
+   "lon": {
+    "title": "Lon",
+    "type": "number"
+   },
+   "bearing_deg": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Bearing Deg"
+   }
+  },
+  "required": [
+   "run_id",
+   "train_no",
+   "direction",
+   "from_station",
+   "to_station",
+   "position",
+   "delay_min",
+   "tier",
+   "lat",
+   "lon"
+  ],
+  "title": "GeoRun",
+  "type": "object"
  }
 }
