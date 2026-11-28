@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import type { RunView, StopForecast, StopView } from "../types";
+import { forwardRef, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { RunSummary, RunView, StopForecast, StopView } from "../types";
 import { useApi, useLoad } from "../hooks";
 import { diffMin, formatAgo, formatDelay, formatIST, signedMin, toMs } from "../lib/time";
 import { tierStyle } from "../lib/tier";
+import { useStationNames, type NameOf } from "../stationNames";
 import { Chip, ErrorNote, TierBadge } from "./bits";
 import { ExplainDialog } from "./ExplainDialog";
 import { StopAlertForm } from "./Alerts";
@@ -15,6 +16,11 @@ interface Props {
   /** Changes when the stream reports something about this run. */
   runVersion: number;
   onClose: () => void;
+  /**
+   * The same run as placed on the corridor/map at the same replay instant, when the view has it.
+   * Only used to say "Estimated between A and B"; never required.
+   */
+  summary?: RunSummary | null;
 }
 
 const STATUS_TEXT: Record<RunView["status"], string> = {
@@ -25,81 +31,451 @@ const STATUS_TEXT: Record<RunView["status"], string> = {
   diverted: "Diverted",
 };
 
-export function RunPanel({ runId, at, runVersion, onClose }: Props) {
+type ToolKey = "why" | "alerts" | "connection" | "reports" | "pickup";
+const CLOSED: Record<ToolKey, boolean> = { why: false, alerts: false, connection: false, reports: false, pickup: false };
+
+/** "5 min later", "3 min earlier", "as scheduled" (estimate or actual vs schedule). */
+function vsSchedule(t: string, sched: string): string {
+  const m = Math.round(diffMin(t, sched));
+  if (m === 0) return "as scheduled";
+  return m > 0 ? `${m} min later` : `${-m} min earlier`;
+}
+
+/** Stops offered under "Check arrival at": last passed, next, two after, the end of the run, and the current choice. */
+export function pickerStops(stops: StopView[], selectedSeq: number | null): StopView[] {
+  const n = stops.length;
+  if (!n) return [];
+  const next = stops.findIndex((s) => s.status === "next");
+  let idx: number[];
+  if (next === -1) idx = stops.every((s) => s.status === "passed") ? [n - 3, n - 2, n - 1] : [0, 1, 2, n - 1];
+  else idx = [next - 1, next, next + 1, next + 2, n - 1];
+  const sel = stops.findIndex((s) => s.seq === selectedSeq);
+  if (sel >= 0) idx.push(sel);
+  return [...new Set(idx.filter((i) => i >= 0 && i < n))].sort((a, b) => a - b).map((i) => stops[i]);
+}
+
+/** Short time hint for a stop: actual first, then the estimate, then the schedule. */
+function stopHint(s: StopView, sd: string): string {
+  if (s.actual_arr) return `Arrived ${formatIST(s.actual_arr, sd)}`;
+  if (s.actual_dep) return `Left ${formatIST(s.actual_dep, sd)}`;
+  if (s.forecast?.eta) return `Expected ${formatIST(s.forecast.eta, sd)}`;
+  const sched = s.sched_arr ?? s.sched_dep;
+  if (s.status === "passed") return sched ? `Passed · sch. ${formatIST(sched, sd)}` : "Passed";
+  return sched ? `Scheduled ${formatIST(sched, sd)}` : "Time unavailable";
+}
+
+export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
   const api = useApi();
+  const nameOf = useStationNames();
   const run = useLoad((s) => api.run(runId, at, s), [api, runId, at, runVersion]);
   const [seq, setSeq] = useState<number | null>(null);
   const [explainId, setExplainId] = useState<string | null>(null);
+  const [stopsOpen, setStopsOpen] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [tools, setTools] = useState(CLOSED);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
+  const uid = useId();
 
+  // A different train starts from its next stop with everything folded away.
   useEffect(() => {
     setSeq(null);
-    headingRef.current?.focus();
+    setStopsOpen(false);
+    setCompare(false);
+    setTools(CLOSED);
+    reveal.current = true;
+    headingRef.current?.focus({ preventScroll: true });
   }, [runId]);
 
   const v = run.data && run.data.run_id === runId ? run.data : null;
-  const nextStop = v?.stops.find((s) => s.status === "next") ?? null;
-  const selected = v?.stops.find((s) => s.seq === seq) ?? nextStop;
+  // Once this train's data is in (layout settled), bring the panel into view if its top is off
+  // screen or low on it, e.g. below the line or map on a phone. Focus stays on the heading.
+  const reveal = useRef(true);
+  useEffect(() => {
+    if (!v || !reveal.current) return;
+    const id = requestAnimationFrame(() => {
+      reveal.current = false;
+      const art = headingRef.current?.closest("article");
+      const top = art?.getBoundingClientRect().top;
+      if (art && top !== undefined && (top < 0 || top > window.innerHeight * 0.6)) art.scrollIntoView({ block: "start" });
+      if (document.activeElement === document.body) headingRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [v]);
+  const stops = v?.stops ?? [];
+  const nextStop = stops.find((s) => s.status === "next") ?? null;
+  // A deliberate choice (seq) stays put as the clock moves; otherwise follow the next stop.
+  const selected = stops.find((s) => s.seq === seq) ?? nextStop ?? stops[stops.length - 1] ?? null;
+  const sd = v?.service_date ?? "";
+  const ended = v ? v.status === "completed" || v.status === "cancelled" : false;
+
+  const choose = (n: number, focusSummary: boolean) => {
+    setSeq(n);
+    if (focusSummary) {
+      setStopsOpen(false);
+      requestAnimationFrame(() => summaryRef.current?.focus());
+    }
+  };
+  const openTool = (k: ToolKey) => {
+    setTools((t) => ({ ...t, [k]: true }));
+    // After React has opened it: move focus to its summary so keyboard users land in the tool.
+    setTimeout(() => {
+      const el = document.getElementById(`${uid}-tool-${k}`);
+      el?.querySelector("summary")?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "nearest" });
+    }, 0);
+  };
+  const tool = (k: ToolKey, title: ReactNode, children: ReactNode) => (
+    <details
+      className="tool"
+      id={`${uid}-tool-${k}`}
+      open={tools[k]}
+      onToggle={(e) => {
+        const open = (e.currentTarget as HTMLDetailsElement).open;
+        setTools((t) => (t[k] === open ? t : { ...t, [k]: open }));
+      }}
+    >
+      <summary>{title}</summary>
+      <div className="tool-body">{children}</div>
+    </details>
+  );
+
+  const est = summary && summary.run_id === runId && summary.to_station && summary.from_station !== summary.to_station ? summary : null;
 
   return (
-    <article className="panel run-panel" aria-labelledby="run-heading">
-      <header className="panel-head">
-        <div>
-          <h2 id="run-heading" ref={headingRef} tabIndex={-1}>
-            <span className="train-big">{v?.train_no ?? runId.split(":")[0]}</span>
-            {v?.train_name && <span className="train-name">{v.train_name}</span>}
+    <article className="panel run-panel" aria-labelledby={`${uid}-h`}>
+      <header className="run-head">
+        <div className="run-title">
+          <p className="run-kicker">
+            <span className="num run-no">{v?.train_no ?? runId.split(":")[0]}</span>
+            {v && (
+              <>
+                {v.category && <span>{v.category}</span>}
+                <span className={`run-status run-status-${v.status}`}>{STATUS_TEXT[v.status]}</span>
+                <TierBadge tier={v.tier} />
+              </>
+            )}
+          </p>
+          <h2 id={`${uid}-h`} ref={headingRef} tabIndex={-1}>
+            {v?.train_name || `Train ${v?.train_no ?? runId.split(":")[0]}`}
           </h2>
-          {v && (
-            <p className="run-meta">
-              <span>{v.category ?? "Category unknown"}</span>
-              <span>{STATUS_TEXT[v.status]}</span>
-              <TierBadge tier={v.tier} />
-            </p>
-          )}
         </div>
-        <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Close train details">
+        <button type="button" className="btn btn-quiet btn-small" onClick={onClose} aria-label="Close train details">
           Close
         </button>
       </header>
 
       {run.error && !v && <ErrorNote error={`Could not load this train: ${run.error}`} />}
-      {!v && !run.error && <p className="muted">Loading train…</p>}
+      {!v && !run.error && <p className="muted pending">Loading train…</p>}
 
       {v && (
         <>
-          <p className="last-seen">
-            {v.evidence
-              ? `Last seen at ${v.evidence.station} · ${formatAgo(v.evidence.age_min)} · ${formatDelay(v.evidence.delay_min)}`
-              : "No report received yet for this run."}
-          </p>
           {(v.tier === "DARK" || v.tier === "EXCEPTION") && (
             <p className="notice" role="note">
               {tierStyle(v.tier).meaning}
             </p>
           )}
 
-          <StopTable view={v} selectedSeq={selected?.seq ?? null} onSelect={setSeq} />
+          {stops.length > 0 && (
+            <div className="picker" role="group" aria-labelledby={`${uid}-pick`}>
+              <p id={`${uid}-pick`} className="picker-label">
+                Check arrival at
+              </p>
+              <ul className="picker-list">
+                {pickerStops(stops, selected?.seq ?? null).map((s) => (
+                  <li key={s.seq}>
+                    <button
+                      type="button"
+                      className={`choice st-${s.status}`}
+                      aria-pressed={s.seq === selected?.seq}
+                      onClick={() => choose(s.seq, false)}
+                    >
+                      <span className="choice-name">{nameOf(s.station)}</span>
+                      <span className="choice-hint">
+                        {s.status === "next" ? "Next stop" : s.status === "passed" ? "Passed" : stopHint(s, sd)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-          {selected && (
-            <StopDetail
-              key={`${runId}-${selected.seq}`}
-              runId={runId}
+          {selected ? (
+            <StopSummary
+              ref={summaryRef}
               stop={selected}
-              at={at}
-              runVersion={runVersion}
-              serviceDate={v.service_date}
-              onExplain={setExplainId}
+              sd={sd}
+              nameOf={nameOf}
+              actions={
+                selected.status !== "passed" && !ended ? (
+                  <div className="summary-actions">
+                    <button type="button" className="btn btn-small" onClick={() => openTool("alerts")}>
+                      Alert me
+                    </button>
+                    {v.status !== "diverted" && (
+                      <button type="button" className="btn btn-small" onClick={() => openTool("connection")}>
+                        Check a connection
+                      </button>
+                    )}
+                  </div>
+                ) : null
+              }
             />
+          ) : (
+            <p className="muted">This run has no stops to show.</p>
           )}
 
-          <CrowdReportForm view={v} />
-          {v.status !== "completed" && v.status !== "cancelled" && (
-            <ConnectionCard key={runId} inboundRunId={runId} defaultStation={selected?.status !== "passed" ? selected?.station : null} />
-          )}
+          <div className="run-location">
+            {est && (
+              <p className="loc-est">
+                {est.position_inferred ? "Estimated between" : "Between"} {nameOf(est.from_station)} and {nameOf(est.to_station!)}
+              </p>
+            )}
+            {v.evidence ? (
+              <>
+                <p className={est ? "loc-last" : "loc-est"}>
+                  Last report at {nameOf(v.evidence.station)} · {formatAgo(v.evidence.age_min)}
+                </p>
+                <p className="muted small">
+                  {v.evidence.event === "ARR" ? "Arrived" : "Left"} {formatIST(v.evidence.at, sd)} · {formatDelay(v.evidence.delay_min)}
+                  {est?.position_inferred ? " · position between reports is estimated, not GPS" : ""}
+                </p>
+              </>
+            ) : (
+              <p className="loc-est">No report received yet for this run.</p>
+            )}
+          </div>
+
+          <div className="stops-disclosure">
+            <button
+              type="button"
+              className="disclosure-btn"
+              aria-expanded={stopsOpen}
+              aria-controls={`${uid}-stops`}
+              onClick={() => setStopsOpen((o) => !o)}
+            >
+              View stops <span className="muted small">({stops.length})</span>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="chev">
+                <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
+            </button>
+            <div id={`${uid}-stops`} hidden={!stopsOpen}>
+              <RouteTimeline view={v} selectedSeq={selected?.seq ?? null} nameOf={nameOf} onSelect={(n) => choose(n, true)} />
+              <button
+                type="button"
+                className="disclosure-btn disclosure-sub"
+                aria-expanded={compare}
+                aria-controls={`${uid}-compare`}
+                onClick={() => setCompare((c) => !c)}
+              >
+                Compare times
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="chev">
+                  <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
+              </button>
+              <div id={`${uid}-compare`} hidden={!compare}>
+                <StopTable view={v} selectedSeq={selected?.seq ?? null} onSelect={(n) => choose(n, false)} />
+              </div>
+            </div>
+          </div>
+
+          <section className="trip-tools" aria-labelledby={`${uid}-tools`}>
+            <h3 id={`${uid}-tools`}>Trip tools</h3>
+            {selected && (
+              <StopTools
+                key={`${runId}-${selected.seq}`}
+                runId={runId}
+                stop={selected}
+                at={at}
+                runVersion={runVersion}
+                serviceDate={sd}
+                nameOf={nameOf}
+                onExplain={setExplainId}
+                tool={tool}
+              />
+            )}
+            {tool(
+              "connection",
+              "Check a connection",
+              !ended ? (
+                <ConnectionCard
+                  key={runId}
+                  inboundRunId={runId}
+                  defaultStation={selected?.status !== "passed" ? selected?.station : null}
+                  heading={`Change trains from ${v.train_no}`}
+                />
+              ) : (
+                <p className="muted">This run has {v.status === "cancelled" ? "been cancelled" : "finished"}, so there is nothing to connect from.</p>
+              ),
+            )}
+            {tool("reports", "Passenger reports", <CrowdReportForm view={v} />)}
+          </section>
         </>
       )}
       {explainId && <ExplainDialog fcId={explainId} onClose={() => setExplainId(null)} />}
     </article>
+  );
+}
+
+
+/** The chosen stop: actual if reported, else the estimate and its range, else why there is none. */
+const StopSummary = forwardRef<HTMLElement, { stop: StopView; sd: string; nameOf: NameOf; actions: ReactNode }>(function StopSummary(
+  { stop, sd, nameOf, actions },
+  ref,
+) {
+  const f = stop.forecast;
+  const sched = stop.sched_arr ?? stop.sched_dep;
+  const actual = stop.actual_arr ?? stop.actual_dep ?? null;
+  const uid = useId();
+  let primary: string;
+  let range: string | null = null;
+  let compareTo: string | null = null;
+  if (actual) {
+    primary = `${stop.actual_arr ? "Arrived" : "Left"} ${formatIST(actual, sd)}`;
+    compareTo = actual;
+  } else if (f?.eta) {
+    primary = `Expected at ${formatIST(f.eta, sd)}`;
+    if (f.window) range = `Between ${formatIST(f.window.lo, sd)} and ${formatIST(f.window.hi, sd)}`;
+    compareTo = f.eta;
+  } else if (f) {
+    primary = "Arrival time unavailable";
+  } else if (stop.status === "passed") {
+    primary = "Passed, no time reported";
+  } else {
+    primary = "No estimate for this stop";
+  }
+  return (
+    <section ref={ref} tabIndex={-1} className={`summary${actual ? " is-actual" : f?.eta ? " is-estimate" : " is-none"}`} aria-labelledby={`${uid}-h`}>
+      <h3 id={`${uid}-h`} className="summary-station">
+        {nameOf(stop.station)}
+        {nameOf(stop.station) !== stop.station && <span className="muted code"> {stop.station}</span>}
+        <span className="summary-state">
+          {stop.status === "next" ? "Next stop" : stop.status === "passed" ? "Passed" : "Upcoming"}
+        </span>
+      </h3>
+      <p className="summary-time num">{primary}</p>
+      {range && <p className="summary-range num">{range}</p>}
+      {f?.overdue && !actual && (
+        <p>
+          <Chip kind="overdue">Past the expected time</Chip>
+        </p>
+      )}
+      {sched && (
+        <p className="summary-sched num">
+          Scheduled {formatIST(sched, sd)}
+          {compareTo && <> · {actual ? formatDelay(diffMin(actual, sched)) : vsSchedule(compareTo, sched)}</>}
+        </p>
+      )}
+      {!actual && f && !f.eta && <p className="muted small">{tierStyle(f.tier).meaning}</p>}
+      {!actual && f?.carry_forward && (
+        <p className="muted small num">If the current delay continues: {formatIST(f.carry_forward, sd)}</p>
+      )}
+      {!actual && f?.reasons && f.reasons.length > 0 && (
+        <ul className="reasons">
+          {f.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
+      {actual && <p className="muted small">Reported time</p>}
+      {actions}
+    </section>
+  );
+});
+
+/** Every stop in travel order; pick one to make it the chosen stop. */
+function RouteTimeline({ view, selectedSeq, nameOf, onSelect }: { view: RunView; selectedSeq: number | null; nameOf: NameOf; onSelect: (n: number) => void }) {
+  const sd = view.service_date;
+  return (
+    <ol className="route-tl" aria-label={`Stops of ${view.train_no} in travel order`}>
+      {view.stops.map((s) => (
+        <li key={s.seq} className={`tl-${s.status}`}>
+          <button
+            type="button"
+            className="tl-stop"
+            aria-pressed={s.seq === selectedSeq}
+            aria-current={s.status === "next" ? "step" : undefined}
+            onClick={() => onSelect(s.seq)}
+          >
+            <span className="tl-dot" aria-hidden="true" />
+            <span className="tl-name">
+              {nameOf(s.station)}
+              {nameOf(s.station) !== s.station && <span className="muted code"> {s.station}</span>}
+              {s.status === "next" && <span className="tl-flag">Next</span>}
+            </span>
+            <span className="tl-time num">{stopHint(s, sd)}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Per-stop tools: explanation and history, alerts, pickup and food. Keyed by run + stop. */
+function StopTools(props: {
+  runId: string;
+  stop: StopView;
+  at: string;
+  runVersion: number;
+  serviceDate: string;
+  nameOf: NameOf;
+  onExplain: (fc: string) => void;
+  tool: (k: ToolKey, title: ReactNode, children: ReactNode) => ReactNode;
+}) {
+  const { runId, stop, at, runVersion, serviceDate, nameOf, onExplain, tool } = props;
+  const api = useApi();
+  const hist = useLoad((s) => api.history(runId, stop.seq, at, s), [api, runId, stop.seq, runVersion, at]);
+  const f = stop.forecast;
+  const name = nameOf(stop.station);
+  return (
+    <>
+      {tool(
+        "why",
+        "Why this time?",
+        <>
+          {f?.eta ? (
+            <p className="muted small">
+              The estimate starts from the last report and how trains ran on this stretch on past days. The range is the model&rsquo;s 80%
+              window.
+            </p>
+          ) : (
+            <p className="muted small">{stop.status === "passed" ? "Already passed; the actual time is under Compare times." : "No estimate for this stop right now."}</p>
+          )}
+          {f?.eta && (
+            <button type="button" className="btn btn-small" onClick={() => onExplain(f.fc_id)}>
+              What moved this estimate
+            </button>
+          )}
+          <div className="history">
+            <h4>How the estimate moved</h4>
+            {hist.data && hist.data.length > 1 ? (
+              <Sparkline points={hist.data} sched={stop.sched_arr} serviceDate={serviceDate} />
+            ) : (
+              <p className="muted small">{hist.loading ? "Loading…" : hist.error ? `Could not load the history: ${hist.error}` : "Not enough revisions yet to draw a history."}</p>
+            )}
+          </div>
+        </>,
+      )}
+      {tool(
+        "alerts",
+        `Alert me about ${name}`,
+        stop.status !== "passed" ? (
+          <StopAlertForm runId={runId} station={stop.station} hasEta={!!f?.eta} />
+        ) : (
+          <p className="muted">The train has passed this stop. Choose a stop ahead to set an alert.</p>
+        ),
+      )}
+      {tool(
+        "pickup",
+        "Pickup and food",
+        stop.status !== "passed" ? (
+          <HandoffTools runId={runId} station={stop.station} />
+        ) : (
+          <p className="muted">The train has passed this stop. Choose a stop ahead to plan a pickup or food.</p>
+        ),
+      )}
+    </>
   );
 }
 
@@ -135,15 +511,19 @@ function RangeBar({ s }: { s: StopView }) {
 function StopTable({ view, selectedSeq, onSelect }: { view: RunView; selectedSeq: number | null; onSelect: (n: number) => void }) {
   const sd = view.service_date;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={`Time comparison for ${view.train_no}`}>
       <table className="stops">
-        <caption className="sr-only">Stops of train {view.train_no} with schedule, carry-forward, model ETA and actual times (IST)</caption>
+        <caption className="sr-only">
+          Stops of train {view.train_no} with schedule, the time if the current delay continues, the model estimate and actual times (IST)
+        </caption>
         <thead>
           <tr>
             <th scope="col">Station</th>
             <th scope="col">Scheduled</th>
-            <th scope="col" title="Scheduled time plus the delay at the last report">Carry-forward</th>
-            <th scope="col">Model ETA, 80% window</th>
+            <th scope="col" title="Scheduled time plus the delay at the last report (carry-forward)">
+              If the delay continues
+            </th>
+            <th scope="col">Model estimate, 80% window</th>
             <th scope="col">Actual</th>
           </tr>
         </thead>
@@ -197,59 +577,10 @@ function StopTable({ view, selectedSeq, onSelect }: { view: RunView; selectedSeq
         </tbody>
       </table>
       <p className="muted small table-note">
-        Bar: the 80% window on a ±30 min scale around the model ETA (tick); the hollow dot is carry-forward. Times IST; +1 means the next
-        day.
+        Bar: the 80% window on a ±30 min scale around the model estimate (tick); the hollow dot is the time if the current delay continues
+        (carry-forward). Times IST; +1 means the next day.
       </p>
     </div>
-  );
-}
-
-function StopDetail(props: {
-  runId: string;
-  stop: StopView;
-  at: string;
-  runVersion: number;
-  serviceDate: string;
-  onExplain: (fc: string) => void;
-}) {
-  const { runId, stop, at, runVersion, serviceDate, onExplain } = props;
-  const api = useApi();
-  const hist = useLoad((s) => api.history(runId, stop.seq, at, s), [api, runId, stop.seq, runVersion, at]);
-  const f = stop.forecast;
-  return (
-    <section className="stop-detail" aria-labelledby="stop-detail-h">
-      <h3 id="stop-detail-h">
-        {stop.station}
-        {stop.status === "next" ? ", next stop" : ""}
-      </h3>
-      {f?.reasons && f.reasons.length > 0 && (
-        <ul className="reasons">
-          {f.reasons.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
-      )}
-      {!f && <p className="muted">{stop.status === "passed" ? "Already passed; the actual time is shown above." : "No forecast for this stop."}</p>}
-      <div className="history">
-        <h4>How the ETA moved</h4>
-        {hist.data && hist.data.length > 1 ? (
-          <Sparkline points={hist.data} sched={stop.sched_arr} serviceDate={serviceDate} />
-        ) : (
-          <p className="muted">{hist.loading ? "Loading…" : "Not enough revisions yet to draw a history."}</p>
-        )}
-      </div>
-      {f?.eta && (
-        <button type="button" className="btn" onClick={() => onExplain(f.fc_id)}>
-          Why this ETA
-        </button>
-      )}
-      {stop.status !== "passed" && (
-        <div className="rider-tools">
-          <StopAlertForm runId={runId} station={stop.station} hasEta={!!f?.eta} />
-          <HandoffTools runId={runId} station={stop.station} />
-        </div>
-      )}
-    </section>
   );
 }
 

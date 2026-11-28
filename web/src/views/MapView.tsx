@@ -458,7 +458,7 @@ export default function MapView({ info, version, runVersions, detail, onDetail }
   const missing = codes.filter((c) => geoStations.data && !stations.some((s) => s.station === c));
 
   return (
-    <>
+    <div className="explore-grid">
       <section className="twin-wrap geo-wrap" aria-labelledby="map-h">
         <div className="twin-head">
           <h1 id="map-h">Vijayawada corridor map</h1>
@@ -496,9 +496,18 @@ export default function MapView({ info, version, runVersions, detail, onDetail }
 
       <div className="detail geo-detail">
         <PanelBoundary resetKey={detail ? JSON.stringify(detail) : null}>
-          {detail?.kind === "run" && <RunPanel runId={detail.id} at={atT} runVersion={runVersions[detail.id] ?? 0} onClose={() => onDetail(null)} />}
+          {detail?.kind === "run" && (
+            <RunPanel
+              runId={detail.id}
+              at={atT}
+              runVersion={runVersions[detail.id] ?? 0}
+              summary={runs.find((r) => r.run_id === detail.id) ?? null}
+              onClose={() => onDetail(null)}
+            />
+          )}
           {detail?.kind === "station" && (
             <StationBoard
+              key={detail.code}
               station={rider.stations.find((s) => s.station === detail.code) ?? { station: detail.code, offset_min: 0 }}
               at={atT}
               version={version}
@@ -515,6 +524,6 @@ export default function MapView({ info, version, runVersions, detail, onDetail }
           )}
         </PanelBoundary>
       </div>
-    </>
+    </div>
   );
 }

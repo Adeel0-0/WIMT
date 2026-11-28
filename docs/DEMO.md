@@ -23,35 +23,42 @@ or drop the beat.
 
 Say it plainly: *"This is a replay, not live. The data is NTES history published by pjay-in
 (CC BY 4.0). The engine only sees reports that were available at the replay instant, the same
-way a live feed would reach it."* The replay bar always shows the amber **REPLAY** badge.
+way a live feed would reach it."* The replay status line under the header always shows the **REPLAY** tag, the date and the IST clock.
 
 ## Setup (before the judges arrive)
 
 1. Start the API with the lake engine. Run `demo_check.py`; it must show all PASS.
 2. Open **http://127.0.0.1:8000/?day=2026-11-20&t=20:30&paused=1&speed=60&train=12712**
-   (the API serves the built `web/dist`). It opens **paused at 20:30 IST** with 12712's panel
-   already open; press play when you want the clock to move.
-3. Keep four tabs ready: `#/` (Corridor), `#/map` (same trains on a geographic map; track drawn
-   as straight lines between stations), `#/connections`, `#/scoreboard`.
+   (the API serves the built `web/dist`). It opens **paused at 20:30 IST** on **Track** with
+   12712 already open; press **Play** beside the clock when you want it to move. Day, speed and
+   the time scrubber are under **Replay controls**.
+3. Navigation (WIMT UI): **Track** `#/` (find a train, pick a stop under **Check arrival at**),
+   **Explore** `#/line` (corridor line) and `#/map` (same trains on a geographic map; track drawn
+   as straight lines between stations), **Connections** `#/connections`, and **Tools** with
+   **Hold simulator** `#/hold` and **Model performance** `#/scoreboard`. Old `#/`, `#/map`,
+   `#/connections` and `#/scoreboard` links still work.
 4. The corridor is the BZA (Vijayawada) corridor: NDD · TDD · EE · **BZA** · TEL · BPP · CLX · OGL.
 
 All times on screen are IST (UTC+5:30). The scrubber covers the current IST day.
 
 | Cue | IST | UTC | Screen |
 |---|---|---|---|
-| 1 | 20:34 | 15:04Z | Corridor, 12712 panel |
-| 2a | 20:38 → 20:45 | 15:08Z → 15:15Z | same panel, then "Why this ETA" |
-| 2b | 21:00 | 15:30Z | Connections tab; hold panel on 12704 |
-| 3 | 21:20 → 21:35 → 21:45 | 15:50Z → 16:05Z → 16:15Z | 12704 panel |
+| 1 | 20:34 | 15:04Z | Track, 12712, stop **BZA** |
+| 2a | 20:38 → 20:45 | 15:08Z → 15:15Z | same train, then Trip tools → "Why this time?" |
+| 2b | 21:00 | 15:30Z | Connections; Tools → Hold simulator on 12704 |
+| 3 | 21:20 → 21:35 → 21:45 | 15:50Z → 16:05Z → 16:15Z | Track, 12704 |
 | 3 reveal | 21:55 | 16:25Z | 12712 + connection |
-| 4 | — | — | Scoreboard tab; error case at 17:15 / 18:50 IST (11:45Z / 13:20Z) |
+| 4 | — | — | Tools → Model performance; error case at 17:15 / 18:50 IST (11:45Z / 13:20Z) |
 
 ---
 
 ## 0:00–0:40 · One held-out run: schedule vs carry-forward vs model
 
-**Clock 20:34 IST (paused).** On the twin, click **12712 Pinakini SF Exp** (MAS → BZA, between
-BPP and TEL, "up" lane). In the run panel, point at the **BZA** row:
+**Clock 20:34 IST (paused).** On **Track**, 12712 Pinakini SF Exp is open (or type 12712 in
+**Find a train**; on **Explore → Line** it is the train between BPP and TEL in the "up" lane).
+Under **Check arrival at**, choose **Vijayawada (BZA)**: the large time is the model estimate
+and the line below it is the window. **View stops → Compare times** shows the full table with
+schedule, "If the delay continues" (carry-forward), model and actual:
 
 | | BZA arrival |
 |---|---|
@@ -71,7 +78,7 @@ makes up time before Vijayawada. The window is an 80% range, and the badge says 
 - At **20:35** the report "Reached NDO 35 min late at 20:33" becomes usable (we assume a
   2-min reporting lag). The badge turns **FRESH**. BZA becomes **21:39, 21:29–21:52**.
 - At **20:37** "Left NDO 35 min late at 20:35" arrives. The window becomes **21:30–21:51**.
-- Click **Why this ETA**. The top contribution is `hist_delta_med` **−22.5 min**: on its
+- Open **Trip tools → Why this time?** and click **What moved this estimate**. The top contribution is `hist_delta_med` **−22.5 min**: on its
   training-day history this train gains about 25 min before BZA. Next come the target-delay
   prior (−5.2) and current delay (−3.8). Read the note aloud: *contributions explain the
   estimate; they are not confirmed causes.*
@@ -86,7 +93,7 @@ Exp) at **BZA**, onward **12704** Falaknuma SF Exp, walk **10 min**:
   history may move the label one step — 23 of 25 lifts it to tight. History never turns a miss
   into a make. The rule is a policy in `tle/rider/policy.py`."*
 
-**Network what-if (optional, ~10 s; clock 21:00–21:30).** In the hold panel, hold **12704 at BZA for
+**Network what-if (optional, ~10 s; clock 21:00–21:30).** In **Tools → Hold simulator** (`#/hold`), hold **12704 at BZA for
 15 min**:
 - 20806 BZA departure **+15** (headway behind 12704)
 - 07027 **+10** (headway behind 20806)
@@ -122,7 +129,7 @@ beat 4.
 
 ## 2:00–3:00 · Held-out results, with an error case
 
-Open **#/scoreboard** (from `reports/scoreboard_v2.md`; definitions are on the page and in
+Open **Tools → Model performance** (`#/scoreboard`, from `reports/scoreboard_v2.md`; definitions are on the page and in
 `README.md`):
 - Test days **2026-11-14..23**: **1,893,489** forecasts, **15,592** runs, station-reported arrivals only.
 - **MAE 8.8 min vs carry-forward 14.0.** Paired by horizon: −32% (0–15 min) to −39% (60–90 min).
@@ -171,7 +178,7 @@ won't fake one."*
 | Lake API won't start / is slow | `uv run python -m tle.api --engine fake`. It gives synthetic data on the same corridor. **Say "synthetic data"**; none of the numbers in this sheet apply. |
 | No API at all | `cd web && npm run dev:mock` → **http://localhost:5173/?mock**. The UI also switches to mock by itself if `/api/v1/healthz` doesn't answer within 2.5 s. A **"Mock data"** flag shows in the top bar. Say so. |
 | Web build missing at `/` | `cd web && npm run build`, or use `npm run dev` (:5173, proxies to :8000). |
-| Scoreboard tab fails | Open `reports/scoreboard_v2.md` and `reports/lag_stress_v2.md` directly. |
+| Model performance page fails | Open `reports/scoreboard_v2.md` and `reports/lag_stress_v2.md` directly. |
 | Chat asked for | Without `ANTHROPIC_API_KEY` it answers 503 by design ("Chat is off"). Don't promise it. |
 | Wrong numbers on screen | Trust the screen, not this sheet. Rerun `demo_check.py` afterwards. |
 

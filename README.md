@@ -89,8 +89,8 @@ Models  models/lgbm_q_v2  (LightGBM q10/q50/q90 of the residual → monotone →
 Serving  tle/serve  (LakeEngine: one Clock for replay/live, same feature code as training,
    │                 freshness ladder, overdue policy, write-once forecast ledger)
    ▼
-API  tle/api  (FastAPI + SSE replay sessions)  ──►  web/  (React: corridor twin, run panel,
-                                                      "why this ETA", hold, connections, scoreboard)
+API  tle/api  (FastAPI + SSE replay sessions)  ──►  web/  (React "WIMT": Track with stop picker,
+                                                      Explore line/map, connections, Tools: hold + scoreboard)
 Rider services  tle/rider  (connections + paired history, alerts, chat tools, crowd, handoff)
 Network  tle/network  (segment graph 8,612 nodes / 32,173 edges; event-graph hold scenario)
 ```

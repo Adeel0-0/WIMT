@@ -5,7 +5,6 @@ import { CorridorTwin } from "../components/CorridorTwin";
 import { bucket, useRider } from "../rider";
 import { RunPanel } from "../components/RunPanel";
 import { StationBoard } from "../components/StationBoard";
-import { HoldPanel } from "../components/HoldPanel";
 import { ErrorNote, PanelBoundary } from "../components/bits";
 import { istDate } from "../lib/time";
 
@@ -54,12 +53,12 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
   const selectedStation = detail?.kind === "station" ? detail.code : null;
 
   return (
-    <>
+    <div className="explore-grid">
       <section className="twin-wrap" aria-labelledby="twin-h">
         <div className="twin-head">
           <h1 id="twin-h">Vijayawada corridor</h1>
           <p className="muted">
-            {runList.length} trains on the line. Select a train for its stops, or a station for its arrivals.
+            {runList.length} trains on the line. Choose a train for its stops, or a station code for its arrivals.
           </p>
         </div>
         {runs.error && <ErrorNote error={`Could not load trains: ${runs.error}`} />}
@@ -75,19 +74,20 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
         />
       </section>
 
-      <div className="lower">
-        <div className="detail">
+      <div className="detail">
           <PanelBoundary resetKey={detail ? JSON.stringify(detail) : null}>
           {detail?.kind === "run" && (
             <RunPanel
               runId={detail.id}
               at={atT}
               runVersion={runVersions[detail.id] ?? 0}
+              summary={runList.find((r) => r.run_id === detail.id) ?? null}
               onClose={() => setDetail(null)}
             />
           )}
           {detail?.kind === "station" && (
             <StationBoard
+              key={detail.code}
               station={stations.find((s) => s.station === detail.code) ?? { station: detail.code, offset_min: 0 }}
               at={atT}
               version={version}
@@ -100,8 +100,8 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
             <div className="panel empty">
               <h2>Nothing selected</h2>
               <p className="muted">
-                Pick a train marker on the line to see every stop with its scheduled time, the carry-forward estimate, the model ETA and
-                its 80% window. Pick a station code for its arrivals board.
+                Choose a train marker on the line for its stops, expected times and last report, or a station code for its arrivals over
+                the next two hours.
               </p>
               {replay.stream.recent.length > 0 && (
                 <>
@@ -128,12 +128,8 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
               )}
             </div>
           )}
-          </PanelBoundary>
-        </div>
-        <PanelBoundary>
-        <HoldPanel runs={runList} stations={stations} at={atT} serviceDate={serviceDate} defaultRun={selectedRun} />
         </PanelBoundary>
       </div>
-    </>
+    </div>
   );
 }

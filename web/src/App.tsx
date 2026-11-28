@@ -8,6 +8,8 @@ import { ATTRIBUTION } from "./types";
 import { CorridorView, type Detail } from "./views/CorridorView";
 import { ScoreboardView } from "./views/ScoreboardView";
 import { ConnectionsView } from "./views/ConnectionsView";
+import { TrackView } from "./views/TrackView";
+import { HoldView } from "./views/HoldView";
 import { ErrorNote } from "./components/bits";
 import { ReplayBar } from "./components/ReplayBar";
 import { AlertBell, Toasts } from "./components/Alerts";
@@ -16,26 +18,21 @@ import { alertFromStream, alertsReducer, initialAlerts } from "./lib/alerts";
 import { istDate } from "./lib/time";
 import { RiderContext, type RiderCtx } from "./rider";
 import { dayRange, istParts, parseUrlState, serialiseUrlState, startFromUrl } from "./lib/urlState";
+import { routeOf, type Route } from "./lib/route";
 
 const MapView = lazy(() => import("./views/MapView"));
 
-type Route = "corridor" | "map" | "connections" | "scoreboard";
 type Theme = "system" | "light" | "dark";
 
-const routeFromHash = (): Route =>
-  location.hash.startsWith("#/scoreboard")
-    ? "scoreboard"
-    : location.hash.startsWith("#/connections")
-      ? "connections"
-      : location.hash.startsWith("#/map")
-        ? "map"
-        : "corridor";
+const routeFromHash = (): Route => routeOf(location.hash);
 
 const TITLES: Record<Route, string> = {
-  corridor: "Corridor replay · Rail ETA",
-  map: "Map · Rail ETA",
-  connections: "Connections · Rail ETA",
-  scoreboard: "Scoreboard · Rail ETA",
+  track: "Track a train · WIMT",
+  line: "Corridor line · Explore · WIMT",
+  map: "Map · Explore · WIMT",
+  connections: "Connections · WIMT",
+  hold: "Hold simulator · Tools · WIMT",
+  scoreboard: "Model performance · Tools · WIMT",
 };
 
 function readTheme(): Theme {
@@ -48,47 +45,76 @@ function readTheme(): Theme {
 }
 
 const nextTheme: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
+const THEME_TEXT: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
 
-function Header(props: { route: Route; theme: Theme; onTheme: () => void; mock: boolean; children?: ReactNode }) {
-  const { route, theme, onTheme, mock, children } = props;
+function Header(props: { route: Route; theme: Theme; onTheme: () => void; mock: boolean; onFind: () => void; children?: ReactNode }) {
+  const { route, theme, onTheme, mock, onFind, children } = props;
+  const cur = (on: boolean) => (on ? "page" : undefined);
   return (
     <header className="topbar">
       <a className="brand" href="#/">
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <line x1="2" y1="9" x2="24" y2="9" stroke="currentColor" strokeWidth="2" />
-          <line x1="2" y1="17" x2="24" y2="17" stroke="currentColor" strokeWidth="2" />
-          <path d="M6 5h8l4 4-4 4H6z" fill="var(--signal)" />
-        </svg>
-        Rail ETA
+        WIMT
       </a>
-      <nav aria-label="Pages">
-        <a href="#/" aria-current={route === "corridor" ? "page" : undefined}>
-          Corridor
+      <button type="button" className="btn find-btn" onClick={onFind}>
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M10.4 10.4 14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        Find a train
+      </button>
+      <nav aria-label="Main" className="mainnav">
+        <a href="#/" aria-current={cur(route === "track")}>
+          Track
         </a>
-        <a href="#/map" aria-current={route === "map" ? "page" : undefined}>
-          Map
+        <a href="#/line" aria-current={cur(route === "line" || route === "map")}>
+          Explore
         </a>
-        <a href="#/connections" aria-current={route === "connections" ? "page" : undefined}>
+        <a href="#/connections" aria-current={cur(route === "connections")}>
           Connections
         </a>
-        <a href="#/scoreboard" aria-current={route === "scoreboard" ? "page" : undefined}>
-          Scoreboard
+        <a href="#/hold" aria-current={cur(route === "hold" || route === "scoreboard")}>
+          Tools
         </a>
       </nav>
       <div className="topbar-end">
         {mock && (
           <span className="mock-flag" title="The API did not answer, or VITE_MOCK=1. Showing built-in sample data.">
-            Mock data
+            Sample data
           </span>
         )}
         {children}
-        <button type="button" className="btn btn-quiet" onClick={onTheme} aria-label={`Theme: ${theme}. Switch to ${nextTheme[theme]}`}>
-          Theme: {theme}
+        <button type="button" className="btn btn-quiet theme-btn" onClick={onTheme} aria-label={`Theme: ${theme}. Switch to ${nextTheme[theme]}`}>
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
+          </svg>
+          <span className="theme-text">{THEME_TEXT[theme]}</span>
         </button>
       </div>
     </header>
   );
 }
+
+/** Second-level navigation for Explore (line/map) and Tools (hold/model performance). */
+function SubNav({ label, items, route }: { label: string; items: { href: string; route: Route; text: string }[]; route: Route }) {
+  return (
+    <nav aria-label={label} className="subnav">
+      {items.map((i) => (
+        <a key={i.href} href={i.href} aria-current={route === i.route ? "page" : undefined}>
+          {i.text}
+        </a>
+      ))}
+    </nav>
+  );
+}
+const EXPLORE: { href: string; route: Route; text: string }[] = [
+  { href: "#/line", route: "line", text: "Line" },
+  { href: "#/map", route: "map", text: "Map" },
+];
+const TOOLS: { href: string; route: Route; text: string }[] = [
+  { href: "#/hold", route: "hold", text: "Hold simulator" },
+  { href: "#/scoreboard", route: "scoreboard", text: "Model performance" },
+];
 
 function Footer() {
   return (
@@ -110,7 +136,10 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(readTheme);
 
   useEffect(() => {
-    const onHash = () => setRoute(routeFromHash());
+    // In-page anchors such as the skip link ("#main") are not routes: keep the current page.
+    const onHash = () => {
+      if (location.hash === "" || location.hash.startsWith("#/")) setRoute(routeFromHash());
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -161,11 +190,16 @@ export function App() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Header route={route} theme={theme} onTheme={onTheme} mock={!!api?.mock} />
+      <Header route={route} theme={theme} onTheme={onTheme} mock={!!api?.mock} onFind={() => (location.hash = "#/")} />
       <main id="main" tabIndex={-1}>
-        {error && <ErrorNote error={`Could not reach the Rail ETA API: ${error}`} onRetry={() => setAttempt((a) => a + 1)} />}
-        {!error && (!api || route !== "scoreboard") && <p className="muted loading">Connecting…</p>}
-        {api && route === "scoreboard" && <ScoreboardView />}
+        {error && <ErrorNote error={`Could not reach the WIMT API: ${error}`} onRetry={() => setAttempt((a) => a + 1)} />}
+        {!error && (!api || route !== "scoreboard") && <p className="muted loading">Connecting to the replay…</p>}
+        {api && route === "scoreboard" && (
+          <>
+            <SubNav label="Tools" items={TOOLS} route={route} />
+            <ScoreboardView />
+          </>
+        )}
       </main>
       <Footer />
     </ApiContext.Provider>
@@ -201,14 +235,20 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
   const [detail, setDetail] = useState<Detail>(null);
   const [findNote, setFindNote] = useState<string | null>(null);
 
+  // Only the latest lookup may open a train: an older, slower answer must not replace it.
+  const findSeq = useRef(0);
   const findTrain = useCallback(
     async (trainNo: string, day: string): Promise<string | null> => {
+      const mine = ++findSeq.current;
       try {
         const { run_id } = await api.findRun(trainNo, day);
+        if (mine !== findSeq.current) return null;
         setDetail({ kind: "run", id: run_id });
-        if (routeFromHash() !== "corridor" && routeFromHash() !== "map") location.hash = "#/";
+        const r = routeFromHash();
+        if (r !== "track" && r !== "line" && r !== "map") location.hash = "#/";
         return null;
       } catch (e) {
+        if (mine !== findSeq.current) return null;
         const notFound = (e instanceof ApiError && e.status === 404) || (e instanceof Error && e.message.startsWith("404"));
         return notFound
           ? `No run of train ${trainNo} on ${day} in the replay data.`
@@ -244,6 +284,22 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
   }, [sessionId, atT, paused, speed, trainNo]);
   const [crowdLocal, setCrowdLocal] = useState(0);
   const [chat, setChat] = useState<{ open: boolean; prefill: string }>({ open: false, prefill: "" });
+
+  // "Find a train": go to Track and put the cursor in the number field.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [focusReq, setFocusReq] = useState(0);
+  useEffect(() => {
+    if (focusReq && route === "track") searchRef.current?.focus();
+  }, [focusReq, route]);
+  const goFind = useCallback(() => {
+    if (routeFromHash() !== "track") location.hash = "#/";
+    setFocusReq((n) => n + 1);
+  }, []);
+  // Closing a train on Track returns the cursor to the search field.
+  const onTrackDetail = useCallback((d: Detail) => {
+    setDetail(d);
+    if (!d) setFocusReq((n) => n + 1);
+  }, []);
 
   // Existing subscriptions + alert history for this session (SSE brings the live ones).
   useEffect(() => {
@@ -304,8 +360,11 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Header route={route} theme={theme} onTheme={onTheme} mock={api.mock}>
+      <Header route={route} theme={theme} onTheme={onTheme} mock={api.mock} onFind={goFind}>
         <button type="button" className="btn btn-quiet" onClick={() => openChat()} aria-haspopup="dialog" aria-label="Ask about a train">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
           Ask<span className="ask-long"> about a train</span>
         </button>
         <AlertBell />
@@ -323,7 +382,6 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
             onSpeed={replay.setSpeed}
             onSeek={replay.seek}
             days={days}
-            onFindTrain={findTrain}
           />
         )}
         {findNote && route !== "scoreboard" && (
@@ -334,7 +392,40 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
             </button>
           </p>
         )}
-        {route === "corridor" && (
+        {route === "track" && (
+          <TrackView
+            ref={searchRef}
+            info={info}
+            version={version}
+            runVersions={runVersions}
+            detail={detail}
+            onDetail={onTrackDetail}
+            day={istParts(atT).day}
+            onFind={findTrain}
+          />
+        )}
+        {(route === "line" || route === "map") && (
+          <div className="explore-bar">
+            <SubNav label="Explore views" items={EXPLORE} route={route} />
+            <div className="station-pick">
+              <label htmlFor="station-pick">Station arrivals</label>
+              <select
+                id="station-pick"
+                value={detail?.kind === "station" ? detail.code : ""}
+                onChange={(e) => setDetail(e.target.value ? { kind: "station", code: e.target.value } : null)}
+              >
+                <option value="">Choose a station</option>
+                {stations.map((s) => (
+                  <option key={s.station} value={s.station}>
+                    {s.station}
+                    {s.is_junction ? " (junction)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+        {route === "line" && (
           <CorridorView info={info} replay={replay} version={version} runVersions={runVersions} detail={detail} onDetail={setDetail} />
         )}
         {route === "map" && (
@@ -343,6 +434,8 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
           </Suspense>
         )}
         {route === "connections" && <ConnectionsView version={version} />}
+        {(route === "hold" || route === "scoreboard") && <SubNav label="Tools" items={TOOLS} route={route} />}
+        {route === "hold" && <HoldView info={info} version={version} detail={detail} />}
         {route === "scoreboard" && <ScoreboardView />}
       </main>
       <Toasts />
