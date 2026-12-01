@@ -1,7 +1,7 @@
 import { useApi, useLoad } from "../hooks";
 import type { Cell, LiveScore, Scoreboard, ScoreTable } from "../types";
 import { useMode } from "../mode";
-import { ErrorNote } from "../components/bits";
+import { Chevron, ErrorNote } from "../components/bits";
 
 const BASE_TEXT: Record<string, string> = {
   schedule: "Timetable only",
@@ -38,7 +38,7 @@ const signedPct = (v: number | null | undefined) => (typeof v === "number" ? `${
 export function LiveScoreCard({ live }: { live: LiveScore | null | undefined }) {
   const none = !live || !live.days_scored;
   const p = live?.pooled ?? null;
-  if (none) return <p className="muted small sb-live-none">No live days graded yet.</p>;
+  if (none) return <p className="muted small sb-live-none">No live days graded yet</p>;
   return (
     <section className="sb-section sb-live" aria-labelledby="sb-live-h">
       <h2 id="sb-live-h">Live days (graded next day against NTES)</h2>
@@ -169,7 +169,7 @@ export function ScoreboardView() {
       <header className="sb-head">
         <h1>How good are the ETAs?</h1>
         <p className="muted">
-          Tested on {range ? `${range}, ` : ""}days the model never saw{live ? " (not today's live data)" : ""}.
+          Tested on {range ? `${range}, ` : ""}days the model never saw{live ? " (not today's live data)" : ""}
         </p>
       </header>
 
@@ -227,9 +227,12 @@ export function ScoreboardView() {
       )}
 
       <details className="sb-more">
-      <summary>More detail</summary>
+      <summary>
+        More detail
+        <Chevron />
+      </summary>
       {horizon && (
-        <Section title="By how far ahead the stop is" caption="Mean error, min.">
+        <Section title="By how far ahead the stop is" caption="Mean error, min">
           <table className="board sb-table">
             <thead>
               <tr>
@@ -292,7 +295,7 @@ export function ScoreboardView() {
       {(cov || fresh) && (
         <Section
           title="Range coverage by report freshness"
-          caption="Target: 80% inside the range."
+          caption="Target: 80% inside the range"
         >
           <table className="board sb-table">
             <thead>
@@ -322,7 +325,7 @@ export function ScoreboardView() {
       {lag.length > 0 && (
         <Section
           title="If reports arrive late"
-          caption="Reports made artificially older."
+          caption="Reports made artificially older"
         >
           <table className="board sb-table">
             <thead>

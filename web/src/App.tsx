@@ -79,8 +79,8 @@ function Header(props: { route: Route; theme: Theme; onTheme: () => void; mock: 
         )}
         {children}
         <button type="button" className="btn btn-quiet btn-icon theme-btn" onClick={onTheme} aria-label={`Theme: ${theme}. Switch to ${nextTheme[theme]}`} title={`Theme: ${THEME_TEXT[theme]}`}>
-          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
             <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
           </svg>
         </button>
@@ -424,7 +424,7 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
       </a>
       <Header route={route} theme={theme} onTheme={onTheme} mock={api.mock} onFind={goFind}>
         <button type="button" className="btn btn-quiet" onClick={() => openChat()} aria-haspopup="dialog" aria-label="Ask about a train" title="Ask about a train">
-          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
           </svg>
           Ask
@@ -480,7 +480,7 @@ function LiveRoot(props: { api: Api; info: ReplayInfo; route: Route; theme: Them
                 value={detail?.kind === "station" ? detail.code : ""}
                 onChange={(e) => setDetail(e.target.value ? { kind: "station", code: e.target.value } : null)}
               >
-                <option value="">Station arrivals…</option>
+                <option value="">Station arrivals</option>
                 {stations.map((s) => (
                   <option key={s.station} value={s.station}>
                     {s.station}

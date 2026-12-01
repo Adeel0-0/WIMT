@@ -376,3 +376,30 @@ After approval + key: build adapter (tle/ingest/railradar.py) with fixture tests
   ReplayBar "Live" link). `.gitattributes` `models/**/*.txt -text` so checkouts keep LightGBM files LF.
   Fixed flaky test_both_replay_seeks_live_409 (clock ticks µs between seek and pause; CI failed on it).
   Checks: pytest 377 passed 1 skipped; vitest 105 passed; tsc clean; vite build ok; browser Replay->Live->Past days.
+
+## unslop skill + UI pass (2026-11-30, branch claude/unslop-project-impl-471d6e, base 25a77fd) - COMPLETE, PR requested 2026-12-01
+- Objective (user): use https://github.com/heydamir/unslop and implement it in this project only.
+- Writer released. User asked on 2026-12-01 to push and open a PR. No processes left running.
+- Skill: copied from commit 620163e to `.claude/skills/unslop/` with its CC BY 4.0 LICENSE (keep the credit).
+  Not installed as a plugin; ~/.claude untouched. Scripts reviewed, not run (they need Playwright/ffmpeg).
+- Audit verdict: LIGHT slop -> polish mode. Palette, Noto Sans, layout, features and section order kept.
+- Direction: Product = when a train will reach your stop, with a likely range. Character = exact, steady,
+  plain-spoken. World = station timetables and track diagrams. Moments = the large ETA; the corridor line.
+  Signature = the freshness marker.
+- `web/src/styles.css` (values changed in place, no new override layer): weights 8 -> 400/500/600; shorter rem
+  size scale, SVG text >= 11px; no uppercase/tracked labels; negative tracking only on the two large
+  figures; inert "wdth" settings removed; radii card 12 / control 8 / tag 6 (no pills); coloured edge
+  stripes -> hairlines; neutral shadow; one easing; padding/margin/gap/min-height on the 4px grid (2px nudges
+  and centring values kept); Connections fields on one row at >= 1180px; map/key aligned to the heading.
+- TSX: shared `Chevron` in `components/bits.tsx` for every disclosure (Key and More detail had no arrow);
+  16px header icons; "Report what you see", "Simulation"; no period on short one-line strings.
+- Kept on purpose: connection glyphs incl. "!" and "?" (non-colour cue, tested), live-dot pulse (really live),
+  dashed what-if box, accent train numbers (owner's earlier choice).
+- Checks: `npx tsc -b` clean; `npx vitest run` 105 passed (16 files); `npx vite build` ok; browser (sample
+  data): Track, Line, Map, Connections + result, Model performance at 1440 light; Hold + result at 1440 dark;
+  Track at 375 light and dark; no sideways scroll on any route at 360 and 375 with <details> open. Fixed on
+  the way: 4px extra button padding had wrapped the phone header. Console: only the expected /healthz 500s (no API).
+- Not checked: live-mode strip, chat, alerts, toasts, explain dialog, the real API, 768px, screen reader.
+  Python tests not run (no Python changes).
+- Not in the PR: untracked `.agents/skills/unslop/` (identical copy made 2026-12-01 outside this session; left alone).
+- Next: CI and owner review of the PR from this branch.

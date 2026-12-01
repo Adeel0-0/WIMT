@@ -3,7 +3,7 @@ import type { CorridorStation, CrowdReport, RunSummary } from "../types";
 import { CROWD_TOOLTIP } from "../types";
 import { markerPaint, tierStyle, DELAY_STOPS, TIERS } from "../lib/tier";
 import { formatDelay, formatIST } from "../lib/time";
-import { TierGlyph } from "./bits";
+import { Chevron, TierGlyph } from "./bits";
 
 interface Props {
   stations: CorridorStation[];
@@ -153,10 +153,10 @@ export function CorridorTwin({ stations, runs, serviceDate, selectedRun, selecte
             Up
           </text>
           <text className="lane-dir" x={x(maxOff)} y={Y_DOWN - 52} textAnchor="end" aria-hidden="true">
-            Down line, towards {last} ▸
+            Down line, towards {last} →
           </text>
           <text className="lane-dir" x={x(0)} y={Y_UP + 62} aria-hidden="true">
-            ◂ Up line, towards {first}
+            ← Up line, towards {first}
           </text>
 
           {/* stations */}
@@ -220,7 +220,10 @@ export function CorridorTwin({ stations, runs, serviceDate, selectedRun, selecte
       </div>
       <figcaption>
         <details className="legend-fold">
-        <summary>Key</summary>
+        <summary>
+          Key
+          <Chevron />
+        </summary>
         <div className="legend">
         <div className="legend-group" aria-label="Colour shows delay">
           <span className="legend-title">Min late</span>

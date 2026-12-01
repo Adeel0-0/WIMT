@@ -19,7 +19,7 @@ const STATUS_TEXT: Record<CrowdReport["status"], string> = {
   rejected: "Not shown to others.",
 };
 
-/** "Report: stopped near…" for the open run. Reports never change ETAs or labels. */
+/** "Report what you see" for the open run. Reports never change ETAs or labels. */
 export function CrowdReportForm({ view }: { view: RunView }) {
   const api = useApi();
   const { at, sessionId, crowdChanged } = useRider();
@@ -67,7 +67,7 @@ export function CrowdReportForm({ view }: { view: RunView }) {
       </h3>
       {!open ? (
         <button type="button" className="btn" onClick={() => setOpen(true)} disabled={!canReport} aria-expanded={false}>
-          Report: stopped near…
+          Report what you see
         </button>
       ) : (
         <form className="crowd-form" onSubmit={submit}>
@@ -121,7 +121,7 @@ export function CrowdReportForm({ view }: { view: RunView }) {
           </p>
         </form>
       )}
-      {!canReport && !open && <p className="muted small">Reports are open while the train is running.</p>}
+      {!canReport && !open && <p className="muted small">Reports are open while the train is running</p>}
       {error && <ErrorNote error={`The report was not sent: ${error}`} />}
       {result && (
         <p className={`crowd-status crowd-${result.status}`} role="status">
@@ -188,7 +188,7 @@ export function HandoffTools({ runId, station }: { runId: string; station: strin
           <p className="small">{view.note}</p>
           {view.simulated_webhook && (
             <section className="sim-box" aria-label="Simulation: partner webhook">
-              <p className="sim-stamp">SIMULATION</p>
+              <p className="sim-stamp">Simulation</p>
               <p className="small">No order is placed. This is the JSON a partner would receive:</p>
               <pre tabIndex={0}>{JSON.stringify(view.simulated_webhook, null, 2)}</pre>
             </section>

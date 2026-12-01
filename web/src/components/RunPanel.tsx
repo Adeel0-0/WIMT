@@ -4,7 +4,7 @@ import { useApi, useLoad } from "../hooks";
 import { delayTone, diffMin, formatAgo, formatDelay, formatIST, signedMin, toMs } from "../lib/time";
 import { tierStyle } from "../lib/tier";
 import { useStationNames, type NameOf } from "../stationNames";
-import { Chip, ErrorNote, TierBadge } from "./bits";
+import { Chevron, Chip, ErrorNote, TierBadge } from "./bits";
 import { ExplainDialog } from "./ExplainDialog";
 import { StopAlertForm } from "./Alerts";
 import { ConnectionCard } from "./Connection";
@@ -135,7 +135,10 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
         setTools((t) => (t[k] === open ? t : { ...t, [k]: open }));
       }}
     >
-      <summary>{title}</summary>
+      <summary>
+        {title}
+        <Chevron />
+      </summary>
       <div className="tool-body">{children}</div>
     </details>
   );
@@ -213,7 +216,7 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
               }
             />
           ) : (
-            <p className="muted">This run has no stops to show.</p>
+            <p className="muted">This run has no stops to show</p>
           )}
 
           <p className="run-location muted small">
@@ -230,9 +233,7 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
               onClick={() => setStopsOpen((o) => !o)}
             >
               All stops <span className="muted small">{stops.length}</span>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="chev">
-                <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
+              <Chevron />
             </button>
             <div id={`${uid}-stops`} hidden={!stopsOpen}>
               <RouteTimeline view={v} selectedSeq={selected?.seq ?? null} nameOf={nameOf} onSelect={(n) => choose(n, true)} />
@@ -244,9 +245,7 @@ export function RunPanel({ runId, at, runVersion, onClose, summary }: Props) {
                 onClick={() => setCompare((c) => !c)}
               >
                 Compare times
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="chev">
-                  <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
+                <Chevron />
               </button>
               <div id={`${uid}-compare`} hidden={!compare}>
                 <StopTable view={v} selectedSeq={selected?.seq ?? null} onSelect={(n) => choose(n, false)} />
@@ -401,7 +400,7 @@ function StopTools(props: {
         "why",
         "Why this time",
         <>
-          {!f?.eta && <p className="muted small">{stop.status === "passed" ? "Already passed." : "No estimate right now."}</p>}
+          {!f?.eta && <p className="muted small">{stop.status === "passed" ? "Already passed" : "No estimate right now"}</p>}
           {f?.eta && (
             <button type="button" className="btn btn-small" onClick={() => onExplain(f.fc_id)}>
               Explain
@@ -412,7 +411,7 @@ function StopTools(props: {
             {hist.data && hist.data.length > 1 ? (
               <Sparkline points={hist.data} sched={stop.sched_arr} serviceDate={serviceDate} />
             ) : (
-              <p className="muted small">{hist.loading ? "Loading…" : hist.error ? `Could not load: ${hist.error}` : "No history yet."}</p>
+              <p className="muted small">{hist.loading ? "Loading…" : hist.error ? `Could not load: ${hist.error}` : "No history yet"}</p>
             )}
           </div>
         </>,
@@ -423,7 +422,7 @@ function StopTools(props: {
         stop.status !== "passed" ? (
           <StopAlertForm runId={runId} station={stop.station} hasEta={!!f?.eta} />
         ) : (
-          <p className="muted">Pick a stop ahead.</p>
+          <p className="muted">Pick a stop ahead</p>
         ),
       )}
       {tool(
@@ -432,7 +431,7 @@ function StopTools(props: {
         stop.status !== "passed" ? (
           <HandoffTools runId={runId} station={stop.station} />
         ) : (
-          <p className="muted">Pick a stop ahead.</p>
+          <p className="muted">Pick a stop ahead</p>
         ),
       )}
     </>

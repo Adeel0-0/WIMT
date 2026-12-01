@@ -44,6 +44,15 @@ export function ErrorNote({ error, onRetry }: { error: string; onRetry?: () => v
   );
 }
 
+/** The one disclosure arrow. CSS turns it when its button or <details> is open. */
+export function Chevron() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="chev">
+      <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** Keeps one broken panel from blanking the whole page. */
 export class PanelBoundary extends Component<{ children: ReactNode; resetKey?: unknown }, { error: string | null; key?: unknown }> {
   state: { error: string | null; key?: unknown } = { error: null, key: this.props.resetKey };

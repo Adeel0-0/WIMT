@@ -59,7 +59,7 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
       <header className="panel-head">
         <div>
           <h2 id="hold-h">What if a train is held?</h2>
-          <p className="run-meta">See which trains it delays, from {live ? "now" : "the replay time"}.</p>
+          <p className="run-meta">See which trains it delays, from {live ? "now" : "the replay time"}</p>
         </div>
       </header>
       <form className="hold-form" onSubmit={submit}>
@@ -104,7 +104,7 @@ export function HoldPanel({ runs, stations, at, serviceDate, defaultRun }: Props
             <span className="hyp-pill">What-if</span> {result.label}, at {formatIST(result.at, serviceDate)}
           </p>
           {result.rows.length === 0 ? (
-            <p className="muted">No train is affected by this hold.</p>
+            <p className="muted">No train is affected by this hold</p>
           ) : (
             <div className="table-wrap">
               <table className="board">
