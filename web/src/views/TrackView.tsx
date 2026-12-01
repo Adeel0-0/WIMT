@@ -6,7 +6,7 @@ import { useStationNames } from "../stationNames";
 import { useMode } from "../mode";
 import { delayTone, formatDelay, formatIST, istDate } from "../lib/time";
 import { tierStyle } from "../lib/tier";
-import { ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
+import { Chevron, ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
 import { RunPanel } from "../components/RunPanel";
 import { TrainFinder } from "../components/TrainFinder";
 import type { Detail } from "./CorridorView";
@@ -56,13 +56,11 @@ export const TrackView = forwardRef<HTMLInputElement, Props>(function TrackView(
           <summary>
             <span>Trains on the line now</span>
             {runs.data && <span className="fold-count num">{runList.length}</span>}
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="fold-chev">
-              <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            </svg>
+            <Chevron />
           </summary>
           {runs.error && <ErrorNote error={`Could not load trains: ${runs.error}`} />}
           {!runs.data && !runs.error && <p className="muted small pending">Loading trains…</p>}
-          {runs.data && runList.length === 0 && <p className="muted small">No trains right now.</p>}
+          {runs.data && runList.length === 0 && <p className="muted small">No trains right now</p>}
           {runList.length > 0 && (
             <ul className="run-list">
               {runList.map((r) => (

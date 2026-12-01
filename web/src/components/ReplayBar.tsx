@@ -93,7 +93,7 @@ export function ReplayBar({ at, paused, speed, conn, onPaused, onSpeed, onSeek, 
         <time dateTime={at}>{formatClock(draft === null ? at : shownIso)}</time>
       </span>
       <button type="button" className="btn btn-icon" onClick={() => onPaused(!paused)} aria-label={paused ? "Play replay" : "Pause replay"}>
-        <svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
           {paused ? <path d="M5 3 L15 9 L5 15 Z" fill="currentColor" /> : <path d="M4 3h3.5v12H4zM10.5 3H14v12h-3.5z" fill="currentColor" />}
         </svg>
       </button>

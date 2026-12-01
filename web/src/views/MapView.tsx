@@ -13,7 +13,7 @@ import { bounds, coordMap, projector, type Bounds, type LonLat } from "../lib/ge
 import { DELAY_STOPS, TIERS, markerPaint, tierStyle } from "../lib/tier";
 import { formatIST, istDate } from "../lib/time";
 import { runLabel } from "../components/CorridorTwin";
-import { ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
+import { Chevron, ErrorNote, PanelBoundary, TierGlyph } from "../components/bits";
 import { RunPanel } from "../components/RunPanel";
 import { StationBoard } from "../components/StationBoard";
 import type { Detail } from "./CorridorView";
@@ -387,7 +387,10 @@ function SvgMap({ stations, track, runs, box, junctions, detail, serviceDate, on
 function MapLegend() {
   return (
     <details className="legend-fold">
-    <summary>Key</summary>
+    <summary>
+      Key
+      <Chevron />
+    </summary>
     <div className="legend geo-legend">
       <div className="legend-group" aria-label="Colour shows delay">
         <span className="legend-title">Min late</span>
@@ -518,7 +521,7 @@ export default function MapView({ info, version, runVersions, detail, onDetail }
           )}
           {!detail && (
             <div className="panel empty">
-              <p className="muted">Pick a train or a station.</p>
+              <p className="muted">Pick a train or a station</p>
             </div>
           )}
         </PanelBoundary>

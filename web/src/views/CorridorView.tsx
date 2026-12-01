@@ -96,7 +96,7 @@ export function CorridorView({ info, replay, version, runVersions, detail, onDet
           )}
           {!detail && (
             <div className="panel empty">
-              <p className="muted">Pick a train or a station.</p>
+              <p className="muted">Pick a train or a station</p>
               {replay.stream.recent.length > 0 && (
                 <>
                   <h3>Latest updates</h3>
